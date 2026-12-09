@@ -181,7 +181,9 @@ async function mobMoves(p, id, name) {
   // Count every hit the mob lands, directly or with a projectile. Arrows miss a
   // lot on Easy, so shooters get up to 24 s to land one.
   const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
-    if (ev.hurtEntity.id === p.id && ev.damageSource.damagingEntity?.id === m.id) hits++;
+    // Only this mob is near (clearMobs), so any hit that isn't the player's own
+    // doing counts: skull explosions and fire don't always name the shooter.
+    if (ev.hurtEntity.id === p.id && ev.damage > 0 && ev.damageSource.damagingEntity?.id !== p.id) hits++;
   });
   for (let t = 0; t < 24 && !(hurt && t >= 12); t++) {
     await sleep(20);
