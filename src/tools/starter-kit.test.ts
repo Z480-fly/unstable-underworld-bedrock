@@ -77,8 +77,8 @@ describe("the starter chest", () => {
 
   test("is placed and filled only once per world", () => {
     expect(fn[0]).toBe("scoreboard objectives add uw_starter dummy");
-    for (const line of fn.slice(1)) expect(line.startsWith("execute unless score #chest uw_starter matches 1 ")).toBe(true);
-    expect(fn.at(-1)).toBe("execute unless score #chest uw_starter matches 1 if block -43 67 395 chest run scoreboard players set #chest uw_starter 1");
+    for (const line of fn.slice(1)) expect(line.startsWith("execute unless score uw_chest_done uw_starter matches 1 ")).toBe(true);
+    expect(fn.at(-1)).toBe("execute unless score uw_chest_done uw_starter matches 1 if block -43 67 395 chest run scoreboard players set uw_chest_done uw_starter 1");
     expect(fn.filter((l) => l.includes(" setblock "))).toHaveLength(1);
   });
 
