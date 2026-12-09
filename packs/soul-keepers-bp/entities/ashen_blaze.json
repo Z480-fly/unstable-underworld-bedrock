@@ -59,19 +59,16 @@
         ]
       },
       "minecraft:behavior.look_at_player": {
-        "priority": 3,
+        "priority": 7,
         "look_distance": 24,
         "look_time": 2
-      },
-      "minecraft:behavior.look_at_target": {
-        "priority": 4
       },
       "minecraft:shooter": {
         "sound": "mob.wither.shoot",
         "def": "soulkeepers:wither_skull"
       },
       "minecraft:behavior.ranged_attack": {
-        "priority": 5,
+        "priority": 3,
         "burst_shots": 1,
         "burst_interval": 0.4,
         "attack_radius": 18.0,
@@ -84,7 +81,7 @@
         "attack_interval_max": 3.0
       },
       "minecraft:behavior.melee_attack": {
-        "priority": 6,
+        "priority": 4,
         "speed_multiplier": 1.0,
         "track_target": true,
         "reach_multiplier": 1.2,
@@ -92,7 +89,7 @@
         "max_dist": 2
       },
       "minecraft:behavior.random_stroll": {
-        "priority": 7,
+        "priority": 6,
         "speed_multiplier": 0.5
       },
       "minecraft:loot": {
@@ -134,6 +131,9 @@
       },
       "minecraft:attack": {
         "damage": 3
+      },
+      "minecraft:behavior.random_look_around": {
+        "priority": 8
       }
     }
   }
