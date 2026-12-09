@@ -24,6 +24,7 @@ import {
 } from "./bedrock/chunk-metadata.ts";
 import { ZipWriter } from "./bedrock/zip.ts";
 import { loadPurgatoryRegion } from "./world/purgatory.ts";
+import { findStarterChestSpot, starterChestFunction, type BlockPos } from "./world/starter_chest.ts";
 import type { World } from "./world/world.ts";
 
 interface BuildOptions {
@@ -94,15 +95,23 @@ function embeddedPackReference(source: string): WorldPackReference {
   return { pack_id: parsed.header.uuid, version: parsed.header.version };
 }
 
-/** Copy the embedded packs into the world folder and return their references. */
-async function embedBehaviourPacks(worldDir: string): Promise<WorldPackReference[]> {
+/**
+ * Copy the embedded packs into the world folder and return their references.
+ * The starter kit also gets its generated starter-chest function, placed at
+ * `chest` (see `src/world/starter_chest.ts`).
+ */
+async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<WorldPackReference[]> {
   const refs: WorldPackReference[] = [];
   for (const pack of EMBEDDED_BEHAVIOUR_PACKS) {
     const from = join(process.cwd(), "world-packs", pack.source);
-    await cp(from, join(worldDir, "behavior_packs", pack.folder), {
+    const to = join(worldDir, "behavior_packs", pack.folder);
+    await cp(from, to, {
       recursive: true,
       filter: (path) => !path.endsWith(".md"),
     });
+    if (pack.source === "starter-kit") {
+      await writeFile(join(to, "functions", "starter_chest.mcfunction"), starterChestFunction(chest), "utf8");
+    }
     refs.push(embeddedPackReference(pack.source));
   }
   return refs;
@@ -194,7 +203,10 @@ async function main(): Promise<void> {
   // profile is enough and the mobs are simply there. The UUIDs are read from
   // the manifests rather than typed in here, because a duplicated UUID is a
   // dependency that silently does not resolve.
-  const behaviourPacks = [...worldPackReferences(), ...(await embedBehaviourPacks(worldDir))];
+  // The starter chest stands on the floor beside the spawn, in a spot it fits.
+  const chest = findStarterChestSpot(spawn, (x, y, z) => world.get(x, y, z)?.name);
+  log(`starter chest at ${chest.x} ${chest.y} ${chest.z}`);
+  const behaviourPacks = [...worldPackReferences(), ...(await embedBehaviourPacks(worldDir, chest))];
   if (behaviourPacks.length) {
     log(`world references ${behaviourPacks.length} behaviour / ${worldPackReferences("resource").length} resource pack(s)`);
   }
