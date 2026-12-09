@@ -37,8 +37,12 @@ export const GATE_WALK_Y = MEADOW_GROUND_Y + 1;
 /** The spawn plaza. */
 export const SPAWN_PLAZA = { x: GATE_ROUTE_X, z: 392, radius: 7 } as const;
 
-/** Where the world spawn goes: the middle of the plaza, standing on it. */
-export const OVERWORLD_SPAWN = { x: SPAWN_PLAZA.x + 0.5, y: GATE_WALK_Y, z: SPAWN_PLAZA.z + 0.5 } as const;
+/**
+ * Where the world spawn goes: the middle of the plaza, standing on it. Whole
+ * blocks, because level.dat stores SpawnX/Z as ints (a -39.5 would truncate
+ * to -39, one block off the centre).
+ */
+export const OVERWORLD_SPAWN = { x: SPAWN_PLAZA.x, y: GATE_WALK_Y, z: SPAWN_PLAZA.z } as const;
 
 /** Bedrock numeric id for plains, so grass and leaves get normal colours. */
 export const MEADOW_BIOME_ID = 1;

@@ -58,6 +58,9 @@ const GAME_RULES: Record<string, number> = {
   tntexplodes: 1,
 };
 
+/** Game rules that hold a number; every other rule is an on/off Byte. */
+const NUMERIC_GAME_RULES = new Set(["randomtickspeed", "spawnradius", "playerssleepingpercentage", "functioncommandlimit", "maxcommandchainlength"]);
+
 type NbtTag = { type: string; value: unknown };
 
 export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
@@ -81,36 +84,37 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
     RandomSeed: nbt.long(BigInt(CONFIG.seed)),
     LevelSeed: nbt.string(opts.seed),
     LastPlayed: nbt.long(BigInt(lastPlayed)),
-    Time: nbt.int(1000), // morning at the spawn meadow; the day cycle runs from here
+    Time: nbt.long(1000n), // morning at the spawn meadow; the day cycle runs from here
     DayCycleStopTime: nbt.int(-1), // -1 = the cycle is not stopped
     currentTick: nbt.long(0n),
     SpawnX: nbt.int(opts.spawn.x),
     SpawnY: nbt.int(opts.spawn.y),
     SpawnZ: nbt.int(opts.spawn.z),
-    difficulty: nbt.int(1),
+    spawnMobs: nbt.byte(1), // a fresh 1.26 world carries this beside the domobspawning rule
+    Difficulty: nbt.int(1), // capital D: the key the game actually reads (Easy)
     spawnV1: nbt.int(1),
-    hasBeenLoadedInCreative: nbt.int(1),
-    commandsEnabled: nbt.int(1),
-    immutableWorld: nbt.int(0),
-    startWithMapEnabled: nbt.int(0),
-    texturePacksRequired: nbt.int(0),
-    isFromLockedTemplate: nbt.int(0),
-    isFromWorldTemplate: nbt.int(0),
-    isWorldTemplateOptionLocked: nbt.int(0),
-    ConfirmedPlatformLockedContent: nbt.int(0),
+    hasBeenLoadedInCreative: nbt.byte(1),
+    commandsEnabled: nbt.byte(1),
+    immutableWorld: nbt.byte(0),
+    startWithMapEnabled: nbt.byte(0),
+    texturePacksRequired: nbt.byte(0),
+    isFromLockedTemplate: nbt.byte(0),
+    isFromWorldTemplate: nbt.byte(0),
+    isWorldTemplateOptionLocked: nbt.byte(0),
+    ConfirmedPlatformLockedContent: nbt.byte(0),
     EducationFeaturesEnabled: nbt.int(0),
     lanternLevel: nbt.int(0),
-    lightningLevel: nbt.int(0),
-    rainLevel: nbt.int(0),
+    lightningLevel: nbt.float(0),
+    rainLevel: nbt.float(0),
     NetherScale: nbt.int(8),
     limitedWorldOriginX: nbt.int(opts.spawn.x),
     limitedWorldOriginY: nbt.int(80),
     limitedWorldOriginZ: nbt.int(opts.spawn.z),
     NetherWorldType: nbt.int(0),
-    MultiplayerGame: nbt.int(1),
-    MultiplayerGameIntent: nbt.int(1),
-    LANBroadcast: nbt.int(1),
-    LANBroadcastIntent: nbt.int(1),
+    MultiplayerGame: nbt.byte(1),
+    MultiplayerGameIntent: nbt.byte(1),
+    LANBroadcast: nbt.byte(1),
+    LANBroadcastIntent: nbt.byte(1),
     PlatformBroadcastIntent: nbt.int(1),
     XBLBroadcastIntent: nbt.int(1),
     worldStartCount: nbt.long(0n),
@@ -123,30 +127,34 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
     Platform: nbt.int(2),
     prid: nbt.string(""),
     world_policies: nbt.comp({}),
-    experiments: nbt.comp({ experiments_ever_used: nbt.int(0), saved_with_toggled_experiments: nbt.int(0) }),
+    experiments: nbt.comp({ experiments_ever_used: nbt.byte(0), saved_with_toggled_experiments: nbt.byte(0) }),
     abilities: nbt.comp({
-      attackmobs: nbt.int(1),
-      attackplayers: nbt.int(1),
-      build: nbt.int(1),
-      doorsandswitches: nbt.int(1),
-      flying: nbt.int(0),
+      attackmobs: nbt.byte(1),
+      attackplayers: nbt.byte(1),
+      build: nbt.byte(1),
+      doorsandswitches: nbt.byte(1),
+      flying: nbt.byte(0),
       flySpeed: nbt.float(0.05),
-      instabuild: nbt.int(0),
-      invulnerable: nbt.int(0),
-      lightning: nbt.int(0),
-      mayfly: nbt.int(0),
-      mine: nbt.int(1),
-      op: nbt.int(1),
-      opencontainers: nbt.int(1),
+      instabuild: nbt.byte(0),
+      invulnerable: nbt.byte(0),
+      lightning: nbt.byte(0),
+      mayfly: nbt.byte(0),
+      mine: nbt.byte(1),
+      op: nbt.byte(1),
+      opencontainers: nbt.byte(1),
       permissionsLevel: nbt.int(2),
       playerPermissionsLevel: nbt.int(1),
-      teleport: nbt.int(1),
+      teleport: nbt.byte(1),
       walkSpeed: nbt.float(0.1),
     }),
   };
 
+  // Bedrock stores on/off game rules as Byte tags and numeric ones as Int.
+  // Written as Int, an on/off rule is not read at all and the game treats it as
+  // off - which is how every rule in this world (drops, mob loot, fall damage,
+  // pvp...) came out false on a 1.26 server whatever this table said.
   for (const [rule, value] of Object.entries(GAME_RULES)) {
-    entries[rule] = nbt.int(value);
+    entries[rule] = NUMERIC_GAME_RULES.has(rule) ? nbt.int(value) : nbt.byte(value);
   }
 
   return { type: "compound", name: "", value: entries as unknown as nbt.NBT["value"] } as nbt.NBT;
