@@ -27,6 +27,7 @@ import { serializeBlockEntitiesByChunk } from "./bedrock/block-entity.ts";
 import { loadPurgatoryRegion } from "./world/purgatory.ts";
 import { buildMeadow, MEADOW_BIOME_ID, OVERWORLD_SPAWN } from "./world/overworld_gate.ts";
 import { findStarterChestSpot, starterChestFunction, type BlockPos } from "./world/starter_chest.ts";
+import { escapeLayoutModule } from "./world/purgatory_escape_layout.ts";
 import type { World } from "./world/world.ts";
 
 interface BuildOptions {
@@ -89,6 +90,8 @@ function worldPackReferences(kind: "behaviour" | "resource" = "behaviour"): Worl
 const EMBEDDED_BEHAVIOUR_PACKS: Array<{ source: string; folder: string }> = [
   // Basic tools for every player on their first spawn.
   { source: "starter-kit", folder: "underworld_starter_kit" },
+  // Every death sends you to Purgatory; the escape, its mobs and loot.
+  { source: "purgatory-escape", folder: "underworld_purgatory_escape" },
 ];
 
 function embeddedPackReference(source: string): WorldPackReference {
@@ -116,6 +119,13 @@ async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<W
     }
     refs.push(embeddedPackReference(pack.source));
   }
+  // The escape script reads the wing's places from a generated file, so the
+  // blocks and the script can never disagree about where anything is.
+  await writeFile(
+    join(worldDir, "behavior_packs", "underworld_purgatory_escape", "scripts", "layout.js"),
+    escapeLayoutModule(),
+    "utf8",
+  );
   return refs;
 }
 
@@ -330,6 +340,18 @@ async function main(): Promise<void> {
     `transplanted purgatory: ${purgatoryChunks} chunks, ${purgatorySubChunks} subchunks ` +
       `(cx ${purgatory.minCx}..${purgatory.maxCx}, cz ${purgatory.minCz}..${purgatory.maxCz})`,
   );
+  // The source's own block entities: bed colours, chest contents, sign text.
+  let blockEntityCount = 0;
+  for (const entry of purgatory.blockEntities) {
+    const key = Buffer.alloc(9);
+    key.writeInt32LE(entry.cx, 0);
+    key.writeInt32LE(entry.cz, 4);
+    key.writeUInt8(0x31, 8);
+    await db.put(key, entry.value);
+    blockEntityCount += entry.count;
+  }
+  log(`carried over ${blockEntityCount} purgatory block entities (beds, chests, signs, ...)`);
+  log(`built the purgatory escape wing: ${purgatory.escapePlaced} blocks`);
   log(`lit the purgatory's unlit rooms: ${purgatory.lampsPlaced} ceiling lamps`);
   log(`raised the purgatory office beacon: ${purgatory.beaconCourses} courses of glass`);
 

@@ -1,0 +1,25 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Underworld Purgatory Escape",
+    "description": "Every death sends you to Purgatory. Win 3 Soul Keys, beat the Jailer and escape to get your things back. Mob pits with good loot.",
+    "uuid": "b828e824-60c7-4baf-b8a9-739d1e07a27e",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "11726964-20d7-48e8-bff4-dcd6252b5a65",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.0.0"
+    }
+  ]
+}
