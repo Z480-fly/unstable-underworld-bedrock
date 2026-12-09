@@ -20,6 +20,15 @@ without the `uw_starter_kit` tag gets the kit and is tagged. The tag survives
 death, so respawning does not hand out a second kit. To give someone the kit
 again, run `/tag <player> remove uw_starter_kit`.
 
+## Starter chest (backup)
+
+As a backup, a chest is also placed beside the world spawn once per world,
+with two sets of stone tools, 32 torches, 16 bread and 16 oak logs. Its
+function (`starter_chest.mcfunction`) is generated at build time by
+`src/world/starter_chest.ts`, so it follows the spawn and finds a spot where a
+chest fits. A `#chest` score on the `uw_starter` objective marks it as done,
+so an emptied or broken chest is not refilled.
+
 No cheats, experiments or scripting are needed: functions run from `tick.json`
 work in any world. It is separate from the Soul Keepers packs and does not
 depend on them.
