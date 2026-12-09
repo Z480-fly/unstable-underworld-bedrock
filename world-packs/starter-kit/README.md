@@ -26,7 +26,7 @@ As a backup, a chest is also placed beside the world spawn once per world,
 with two sets of stone tools, 32 torches, 16 bread and 16 oak logs. Its
 function (`starter_chest.mcfunction`) is generated at build time by
 `src/world/starter_chest.ts`, so it follows the spawn and finds a spot where a
-chest fits. A `#chest` score on the `uw_starter` objective marks it as done,
+chest fits. A `uw_chest_done` score on the `uw_starter` objective marks it as done,
 so an emptied or broken chest is not refilled.
 
 No cheats, experiments or scripting are needed: functions run from `tick.json`
