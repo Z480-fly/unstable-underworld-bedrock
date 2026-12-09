@@ -24,6 +24,7 @@ import {
 } from "./bedrock/chunk-metadata.ts";
 import { ZipWriter } from "./bedrock/zip.ts";
 import { loadPurgatoryRegion } from "./world/purgatory.ts";
+import { buildMeadow, MEADOW_BIOME_ID, OVERWORLD_SPAWN } from "./world/overworld_gate.ts";
 import type { World } from "./world/world.ts";
 
 interface BuildOptions {
@@ -92,8 +93,12 @@ function parseArgs(argv: string[]): BuildOptions {
   return options;
 }
 
-function findSafeSpawn(world: World): { x: number; y: number; z: number } {
-  // Prefer the Breach center, a little above the surface.
+/**
+ * The Breach, a little above its surface: where the Underworld used to put new
+ * players. They now start in the Overworld meadow (see `OVERWORLD_SPAWN`) and
+ * cross the bridge to get here; this is kept for tools that want the Breach.
+ */
+export function breachSpawn(world: World): { x: number; y: number; z: number } {
   const x = 0;
   const z = 152;
   const surface = world.surfaceAt(x, z);
@@ -142,7 +147,9 @@ async function main(): Promise<void> {
   const icon = renderMapImage(world, 768);
   await writeFile(join(process.cwd(), "docs", "map-preview.jpg"), icon);
 
-  const spawn = findSafeSpawn(world);
+  // New players start on the Overworld meadow's plaza: from there they choose
+  // regular survival or the bridge straight into the Underworld.
+  const spawn = { ...OVERWORLD_SPAWN };
   const levelDat = buildLevelDat({
     levelName: options.worldName,
     spawn,
@@ -271,6 +278,25 @@ async function main(): Promise<void> {
   );
   log(`lit the purgatory's unlit rooms: ${purgatory.lampsPlaced} ceiling lamps`);
   log(`raised the purgatory office beacon: ${purgatory.beaconCourses} courses of glass`);
+
+  // -- The Overworld Gate meadow: hand-built plains chunks south of the realm,
+  // with the spawn plaza and the bridgehead. Natural terrain generates round it.
+  log("building the overworld spawn meadow...");
+  const meadow = buildMeadow();
+  let meadowSubChunks = 0;
+  for (const chunk of meadow.chunks) {
+    await db.putChunkVersion(chunk.cx, chunk.cz, CONFIG.chunkVersion);
+    await db.putFinalizedState(chunk.cx, chunk.cz, 2);
+    await db.putData3D(chunk.cx, chunk.cz, serializeData3D(chunk.heights, MEADOW_BIOME_ID));
+    await db.putMetaDataHash(chunk.cx, chunk.cz, metaDataHash);
+    await db.putBlendingData(chunk.cx, chunk.cz, blendingData);
+    await db.putActorDigestVersion(chunk.cx, chunk.cz, ACTOR_DIGEST_VERSION);
+    for (const sub of chunk.subChunks) {
+      await db.putSubChunk(chunk.cx, chunk.cz, sub.subY, sub.value);
+      meadowSubChunks++;
+    }
+  }
+  log(`overworld meadow: ${meadow.chunks.length} chunks, ${meadowSubChunks} subchunks, ${meadow.trees} trees, ${meadow.ores} ore blocks`);
 
   await db.put(Buffer.from("game_flatworldlayers", "utf8"), Buffer.from("[]", "utf8"));
   await db.compactAll();
