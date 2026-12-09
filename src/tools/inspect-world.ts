@@ -832,8 +832,11 @@ function inspectBlockEntities(scene: Scene, records: MetaRecord[], report: Repor
         Items?: Array<{ Name: string; Count: number; Slot: number }>;
       };
       const where = `${be.x},${be.y},${be.z}`;
-      check(report, be.id === "Chest", "chests", `${where}: block entity id is ${be.id}, expected Chest`);
       check(report, be.x >> 4 === record.cx && be.z >> 4 === record.cz, "chests", `${where} filed under chunk ${record.cx},${record.cz}`);
+      // Beds, signs and other block entities (Purgatory, castle) are fine; only chests are checked further.
+      if (be.id !== "Chest") continue;
+      // Purgatory's chests are transplanted from Joshua's own world, not placed by the scene.
+      if (!expected.has(where) && scene.world.get(be.x, be.y, be.z) === undefined) continue;
       check(report, scene.world.get(be.x, be.y, be.z)?.name === "minecraft:chest", "chests", `${where}: no chest block under the block entity`);
       const want = expected.get(where);
       if (!check(report, want !== undefined, "chests", `${where}: chest the scene did not place`) || !want) continue;
