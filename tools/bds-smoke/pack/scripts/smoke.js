@@ -310,21 +310,29 @@ async function farlands(p) {
   const F = CONFIG.farlands;
   // Free the earlier checks' ticking areas: the base builder and the strikes need some.
   for (const a of ["smoke_cp", "smoke_vault", "smoke_cache", "smoke_post"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
-  // The base builds itself a minute after the world opens; give it up to 6 minutes.
-  let waited = 0;
-  while (farlandsProgress() < F.steps && waited < 20 * 360) { await sleep(100); waited += 100; }
-  report(farlandsProgress() >= F.steps, "Farlands base builds itself", `progress ${farlandsProgress()}/${F.steps} after ${Math.round(waited / 20)} s`);
+  // Nothing is built until someone uses the gate (building costs heavy ticks).
+  report(farlandsProgress() === 0, "Farlands base not built in the background", `progress ${farlandsProgress()} before anyone used the gate`);
   dim().runCommand(`tickingarea add circle ${F.hub.x} ${F.hub.y} ${F.hub.z} 2 smoke_hub true`);
   dim().runCommand(`tickingarea add circle ${F.pad.x} ${F.pad.y} ${F.pad.z} 1 smoke_gate true`);
   await sleep(100);
   const pad = dim().getBlock(F.pad);
   report(pad?.typeId === "minecraft:crying_obsidian", "Farlands gate pad in the Underworld", `${pad?.typeId} at ${F.pad.x} ${F.pad.y} ${F.pad.z}`);
-  // Through the gate.
+  // Stand on the gate: it starts the build and sends you over once the deck is down.
   p.teleport({ x: F.pad.x + 3.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
   await sleep(20);
-  p.teleport({ x: F.pad.x + 0.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
-  await sleep(30);
-  report(d(p.location, F.arrive) < 3, "gate sends you to the Farlands", fmt(p.location));
+  let last = Date.now(), worst = 0, ticks = 0, slow = 0;
+  const timer = system.runInterval(() => { const now = Date.now(); const dt = now - last; last = now; ticks++; worst = Math.max(worst, dt); if (dt > 250) slow++; }, 1);
+  let waited = 0;
+  while (d(p.location, F.arrive) >= 3 && waited < 20 * 90) {
+    if (d(p.location, F.arrive) >= 3) p.teleport({ x: F.pad.x + 0.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
+    await sleep(20); waited += 20;
+  }
+  report(d(p.location, F.arrive) < 3, "gate builds the base and sends you to the Farlands", `${fmt(p.location)} after ${Math.round(waited / 20)} s`);
+  waited = 0;
+  while (farlandsProgress() < F.steps && waited < 20 * 360) { await sleep(100); waited += 100; }
+  system.clearRun(timer);
+  report(farlandsProgress() >= F.steps, "Farlands base finishes building", `progress ${farlandsProgress()}/${F.steps}, ${Math.round(waited / 20)} s after arriving`);
+  report(null, "Farlands build cost", `${ticks} ticks, worst ${worst} ms, ${slow} ticks over 250 ms`);
   const button = dim().getBlock({ x: F.console.x, y: F.console.y + 1, z: F.console.z });
   report(button?.typeId === "minecraft:polished_blackstone_button", "target computer button", String(button?.typeId));
   const chest = dim().getBlock(F.chest)?.getComponent("minecraft:inventory")?.container;

@@ -2,9 +2,12 @@
 // out, to a deck between every orbital facility, with sky cannons for the
 // orbital strikes and a TARGET COMPUTER anyone can use (no operator needed).
 //
-// The base builds itself once, in the background, starting a minute after the
-// world first opens: deck first, then the sky cannons, then one facility at a
-// time. Progress is saved, so it carries on after a restart.
+// The base builds itself once, the first time someone steps on the gate:
+// deck first (you are sent over as soon as it's down), then the sky cannons,
+// then one facility at a time. Building places big structures, which costs
+// the game a few heavy ticks, so it only starts when a player asks for it
+// rather than in the background while people are playing. Progress is saved,
+// so it carries on after a restart.
 import { BlockPermutation, BlockVolume, Player, system, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { LANDMARKS, UNDERWORLD_PAD, UNDERWORLD_RETURN } from "./farlands_config.js";
@@ -20,8 +23,11 @@ import { PREFIX, protectedReason } from "./strike.js";
 const OW = "minecraft:overworld";
 const ow = () => world.getDimension(OW);
 const PROGRESS = "farlands:progress";
-const STEPS = ["deck", "sky", ...FACILITIES.map((f) => f.kind), "done"];
-const START_DELAY_TICKS = 20 * 60;
+const STEPS = ["hub", "deck", "sky", ...FACILITIES.map((f) => f.kind), "done"];
+const STARTED = "farlands:started";
+function setStarted() {
+  world.setDynamicProperty(STARTED, true);
+}
 
 function safe(fn) {
   try {
@@ -47,7 +53,7 @@ function setProgress(n) {
   });
 }
 export function farlandsReady() {
-  return farlandsProgress() >= 1; // the deck is there: safe to arrive
+  return farlandsProgress() >= 1; // the hub is there: safe to arrive
 }
 export function farlandsDone() {
   return STEPS[farlandsProgress()] === "done";
@@ -73,7 +79,8 @@ export function buildFarlands(log = (m) => console.log("[farlands] " + m)) {
     system.runTimeout(() => buildFarlands(log), ok ? 40 : 200);
   };
   try {
-    if (step === "deck") system.runJob(guarded(buildDeck(() => next(true)), (e) => next(false, e)));
+    if (step === "hub") system.runJob(guarded(buildHubFirst(() => next(true)), (e) => next(false, e)));
+    else if (step === "deck") system.runJob(guarded(buildDeck(() => next(true)), (e) => next(false, e)));
     else if (step === "sky") system.runJob(guarded(buildSky(() => next(true)), (e) => next(false, e)));
     else placeFacility(FACILITIES.find((f) => f.kind === step), next);
   } catch (e) {
@@ -104,6 +111,16 @@ function* fillLoaded(dim, min, max, block) {
     });
     yield;
   }
+}
+
+/** Just the middle of the deck and the hub, so the first visitor can be sent over quickly. */
+function* buildHubFirst(done) {
+  const dim = ow();
+  const y = DECK.y;
+  yield* fillLoaded(dim, { x: HUB.x - 20, y, z: DECK.minZ }, { x: HUB.x + 20, y, z: DECK.maxZ }, "minecraft:polished_blackstone");
+  const hubBox = { min: { x: HUB.x - 8, y: y, z: HUB.z - 8 }, max: { x: HUB.x + 8, y: y + 3, z: HUB.z + 16 } };
+  yield* withLoaded(dim, hubBox, () => buildHub(dim));
+  done();
 }
 
 function* buildDeck(done) {
@@ -244,7 +261,11 @@ function onPad(p, pad) {
 
 export function sendToFarlands(player) {
   if (!farlandsReady()) {
-    player.sendMessage(PREFIX + `§eThe Farlands base is still being built (${farlandsProgress()}/${STEPS.length - 1}). Try again in a minute!`);
+    if (!building) {
+      setStarted();
+      buildFarlands();
+      player.sendMessage(PREFIX + "§eThe Farlands base is being built for the first time. Stay on the pad: you'll be sent over in a few seconds.");
+    } else safe(() => player.onScreenDisplay.setActionBar("§eBuilding the Farlands base... stay on the pad"));
     return false;
   }
   player.teleport(HUB_ARRIVE, { dimension: ow(), facingLocation: { x: CONSOLE.x + 0.5, y: CONSOLE.y + 1, z: CONSOLE.z + 0.5 } });
@@ -266,7 +287,7 @@ system.runInterval(() => {
     if (safe(() => p.dimension.id) !== OW) continue;
     if ((padCooldown.get(p.id) ?? 0) > now) continue;
     if (onPad(p, UNDERWORLD_PAD)) {
-      padCooldown.set(p.id, now + 60);
+      padCooldown.set(p.id, now + (farlandsReady() ? 60 : 40));
       safe(() => sendToFarlands(p));
     } else if (onPad(p, HOME_PAD)) {
       padCooldown.set(p.id, now + 60);
@@ -381,6 +402,7 @@ export function farlandsCommand(text, source) {
     return `progress ${farlandsProgress()}/${STEPS.length - 1} (${STEPS[farlandsProgress()]}); facilities: ${placed.join(",") || "none"}; pad ${JSON.stringify(UNDERWORLD_PAD)}`;
   }
   if (a[0] === "build") {
+    setStarted();
     buildFarlands();
     return "building";
   }
@@ -407,9 +429,9 @@ export function farlandsCommand(text, source) {
 
 // -- start building -------------------------------------------------------------------
 
+// A build that was under way when the world closed carries on when it opens again.
 system.runTimeout(() => {
   safe(() => {
-    // Only inside the Underworld map (its build writes the pad's place); the stand-alone add-on has no base.
-    if (UNDERWORLD_PAD && !farlandsDone()) buildFarlands();
+    if (UNDERWORLD_PAD && world.getDynamicProperty(STARTED) === true && !farlandsDone()) buildFarlands();
   });
-}, START_DELAY_TICKS);
+}, 20 * 10);
