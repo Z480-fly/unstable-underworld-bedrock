@@ -336,6 +336,26 @@ substitutes them at the single point every voxel write passes through - gravel b
 ash-grey ground), sand becomes the green glazing - so no builder can put one in the world by
 accident, and `bun run inspect` fails the build if one ever reaches a subchunk palette.
 
+### Emeralds: keeper's caches and ore
+
+The Soul Keepers traders take emeralds (8, 16, 24, 32 and 48 a trade), so the world has to give
+players a way to earn them. `src/world/emeralds.ts` runs last in the scene and adds three sources:
+
+* **Eight keeper's caches.** Small domed grottos cut into the plate between the landmarks, reached
+  by a two-wide stone stair from the surface. From above the only sign is a soul lantern on a
+  chiseled deepslate block beside the stair mouth. Each grotto holds one chest titled
+  *Keeper's Cache* and a ring of emerald ore in its walls. The two near spawn hold 5 and 6 emeralds
+  (enough for the first gold trade); the three mid-range caches hold 8-10; the three far ones, out
+  in the dark west, the far north and the south-east, hold 14-16 plus a golden apple and a diamond.
+  83 emeralds in chests in all, about two-thirds of the price of every trade once.
+* **Exposed seams.** About 115 single emerald ore blocks showing in chasm and ravine walls and on
+  the plate's rim over the void.
+* **Buried ore.** About 60 more deep inside the plate, for strip miners.
+
+The chests ship with their contents: the builder writes each one's block entity (chunk tag `0x31`,
+little-endian NBT) next to the chest block, and `bun run inspect` reads every one back and checks it
+against the scene.
+
 ---
 
 ## What is deliberately not here
@@ -435,7 +455,7 @@ Everything is deterministic: `CONFIG.seed` in `src/world/config.ts` reproduces t
 ### Layout of the source
 
 ```
-src/bedrock/    Bedrock file formats: NBT writer, subchunk serializer, Data3D biome writer,
+src/bedrock/    Bedrock file formats: NBT writer, chest block entities, subchunk serializer, Data3D biome writer,
                 chunk metadata (hash + dictionary), LevelDB keys + writer, .mcworld ZIP packer,
                 level.dat builder
 src/world/      config.ts (seed, realm, versions)  layout.ts (landmark coordinates, roads,
@@ -444,6 +464,7 @@ src/world/      config.ts (seed, realm, versions)  layout.ts (landmark coordinat
                 windows, mazes, terraces)
                 areas.ts (the twenty-three landmarks)  roads.ts  decorate.ts  icon.ts
                 beacons.ts (one coloured sky mast per landmark)  veil_castle.ts
+                emeralds.ts (keeper's caches, emerald ore)
                 scene.ts (the generation pipeline, in order)  world.ts (voxel buffer + painting
                 primitives)
 src/tools/      inspect-world.ts, map-ascii.ts, landmark-audit.ts, validate-palette.ts

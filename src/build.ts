@@ -12,7 +12,7 @@ import { CONFIG, REALM, CHUNKS_X, CHUNKS_Z } from "./world/config.ts";
 import { buildSceneWorld } from "./world/scene.ts";
 import { renderMapImage } from "./world/icon.ts";
 import { buildLevelDat } from "./bedrock/leveldat.ts";
-import { BedrockWorldDb } from "./bedrock/world-writer.ts";
+import { BedrockWorldDb, CHUNK_TAG, chunkKey } from "./bedrock/world-writer.ts";
 import { serializeSubChunk } from "./bedrock/subchunk.ts";
 import { collectChunkHeights, serializeData3D } from "./bedrock/data3d.ts";
 import {
@@ -23,6 +23,7 @@ import {
   serializeMetaDataDictionary,
 } from "./bedrock/chunk-metadata.ts";
 import { ZipWriter } from "./bedrock/zip.ts";
+import { serializeBlockEntitiesByChunk } from "./bedrock/block-entity.ts";
 import { loadPurgatoryRegion } from "./world/purgatory.ts";
 import { buildMeadow, MEADOW_BIOME_ID, OVERWORLD_SPAWN } from "./world/overworld_gate.ts";
 import type { World } from "./world/world.ts";
@@ -276,6 +277,14 @@ async function main(): Promise<void> {
     }
   }
   log(`wrote Data3D + chunk metadata for ${data3dCount} chunks`);
+
+  // Chests that ship full (the keeper's caches) need their block entity
+  // written alongside the block, or the game hands the player an empty chest.
+  const blockEntities = serializeBlockEntitiesByChunk(world.chests);
+  for (const { cx, cz, value } of blockEntities.values()) {
+    await db.put(chunkKey(cx, cz, 0, CHUNK_TAG.BlockEntity), value);
+  }
+  log(`wrote ${world.chests.length} filled chest(s) in ${blockEntities.size} chunk(s)`);
 
   // -- Purgatory: transplant the user's region east of nothing, west of the
   // realm, so the world reads OVERWORLD -> UNDERWORLD -> PURGATORY as one

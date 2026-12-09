@@ -11,6 +11,7 @@
 
 import { buildAllAreas } from "./areas.ts";
 import { decorate } from "./decorate.ts";
+import { placeEmeralds, type EmeraldStats } from "./emeralds.ts";
 import { buildOverworldBridge } from "./overworld_bridge.ts";
 import { buildPurgatoryApproach } from "./purgatory_approach.ts";
 import { buildLandmarkPaths, buildPurgatoryAvenue, buildRoadNetwork } from "./roads.ts";
@@ -20,6 +21,7 @@ import { World } from "./world.ts";
 export interface Scene {
   world: World;
   terrain: TerrainStats;
+  emeralds: EmeraldStats;
 }
 
 /**
@@ -63,6 +65,13 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
       ? `purgatory avenue: ${avenue.painted} lit glass columns, x ${avenue.from.x}..${avenue.to.x} at z ${avenue.from.z}`
       : "purgatory avenue: NOT BUILT",
   );
+  // Emeralds go in before the bridge, so no other landmark pass can bury a cache entrance.
+  const emeralds = placeEmeralds(world);
+  log(
+    `emeralds: ${emeralds.caches.length} keeper's caches (${emeralds.chestEmeralds} emeralds in chests), ` +
+      `ore ${emeralds.grottoOre} in grottos + ${emeralds.seamOre} seams + ${emeralds.buriedOre} buried` +
+      (emeralds.missing.length ? `; NO SITE for ${emeralds.missing.join(", ")}` : ""),
+  );
   // The bridge from the Overworld spawn meadow comes last of all, for the same
   // reason as the paths: it is the way in, and nothing may land on its deck.
   const bridge = buildOverworldBridge(world);
@@ -70,5 +79,5 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
     `overworld bridge: ${bridge.samples.length} blocks long, lands on the coast at z ${bridge.samples[bridge.landing]!.z}, ` +
       `${bridge.columns} columns (${bridge.skippedProtected} protected columns left alone)`,
   );
-  return { world, terrain };
+  return { world, terrain, emeralds };
 }
