@@ -28,7 +28,18 @@ describe("level.dat", () => {
     expect(value.Generator!.value).toBe(1);
     expect(value.commandsEnabled!.value).toBe(1);
     expect(value.showcoordinates!.value).toBe(0);
-    expect(value.domobspawning!.value).toBe(0);
+    expect(value.domobspawning!.value).toBe(1);
+    expect(value.GameType!.value).toBe(0);
+    expect(value.dotiledrops!.value).toBe(1);
+    expect(value.dodaylightcycle!.value).toBe(1);
+    // On/off rules must be Byte tags: a 1.26 server ignores them as Int and
+    // treats every one as off (no drops, no mob loot, no fall damage).
+    const tags = data.value as Record<string, { type: string }>;
+    for (const rule of ["domobloot", "dotiledrops", "domobspawning", "dodaylightcycle", "keepinventory", "commandsEnabled"]) {
+      expect(tags[rule]!.type).toBe("byte");
+    }
+    expect(tags.randomtickspeed!.type).toBe("int");
+    expect(tags.Time!.type).toBe("long");
     expect(value.FlatWorldLayers!.value).toContain("minecraft:air");
     expect(CONFIG.chunkVersion).toBeGreaterThanOrEqual(40);
   });

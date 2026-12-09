@@ -31,6 +31,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseLevelDat } from "../bedrock/leveldat.ts";
+import { MEADOW, MEADOW_BIOME_ID } from "../world/overworld_gate.ts";
 import { CHUNK_TAG } from "../bedrock/world-writer.ts";
 import { bitsForPaletteSize, SUBCHUNK_BLOCK_COUNT } from "../bedrock/subchunk.ts";
 import {
@@ -62,6 +63,10 @@ const CHUNK_KEY_LENGTHS = new Set([9, 10, 13, 14]);
  * its top subchunk reaches index 18 (a solid block near y 289).
  */
 const MAX_SUBCHUNK_INDEX = 19;
+/** The Overworld spawn meadow is built down to y -64 (subchunk -4), like a real chunk. */
+const MEADOW_MIN_SUBCHUNK_INDEX = -4;
+const inMeadow = (cx: number, cz: number): boolean =>
+  cx >= MEADOW.minCx && cx <= MEADOW.maxCx && cz >= MEADOW.minCz && cz <= MEADOW.maxCz;
 
 interface KeyInfo {
   cx: number;
@@ -285,7 +290,12 @@ async function inspectDatabase(dbDir: string, report: Report): Promise<DatabaseS
   check(report, versions === chunkSet.size, "db", `${versions} Version records for ${chunkSet.size} chunks`);
   check(report, finalized === chunkSet.size, "db", `${finalized} FinalizedState records for ${chunkSet.size} chunks`);
 
-  const badIndex = subChunks.filter((s) => !Number.isInteger(s.subY) || s.subY < 0 || s.subY > MAX_SUBCHUNK_INDEX);
+  const badIndex = subChunks.filter(
+    (s) =>
+      !Number.isInteger(s.subY) ||
+      s.subY < (inMeadow(s.cx, s.cz) ? MEADOW_MIN_SUBCHUNK_INDEX : 0) ||
+      s.subY > MAX_SUBCHUNK_INDEX,
+  );
   check(report, badIndex.length === 0, "db", `${badIndex.length} subchunks outside y 0..${MAX_SUBCHUNK_INDEX}`);
 
   subChunkSizes.sort((a, b) => a - b);
@@ -311,7 +321,9 @@ async function inspectDatabase(dbDir: string, report: Report): Promise<DatabaseS
         };
       };
       const version = parsed.value.version.value;
-      const index = parsed.value.subChunkIndex.value;
+      // The index byte is signed (subchunks below y 0 are negative); the
+      // reference parser hands it back unsigned.
+      const index = (parsed.value.subChunkIndex.value << 24) >> 24;
       const layers = parsed.value.layers.value.value.length;
       if (version !== 9 || index !== subChunk.subY || layers !== 1) {
         parseFailures.push(`${label}: unexpected shape (version ${version}, index ${index}, layers ${layers})`);
@@ -588,10 +600,11 @@ async function inspectData3D(scene: Scene | undefined, records: Data3DRecord[], 
       }
     }
 
+    const expectedBiome = inMeadow(record.cx, record.cz) ? MEADOW_BIOME_ID : DEFAULT_BIOME_ID;
     for (const slice of parsed.slices) {
-      if (slice.kind !== "uniform" || slice.biomeId !== DEFAULT_BIOME_ID) {
+      if (slice.kind !== "uniform" || slice.biomeId !== expectedBiome) {
         biomeFailures++;
-        if (examples.length < 5) examples.push(`${label}: biome storage is ${slice.kind}, expected uniform ${DEFAULT_BIOME_ID}`);
+        if (examples.length < 5) examples.push(`${label}: biome storage is ${slice.kind}, expected uniform ${expectedBiome}`);
         break;
       }
     }

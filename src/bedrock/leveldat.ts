@@ -2,11 +2,15 @@
  * level.dat construction.
  *
  * `level.dat` is an 8 byte header (u32 LE storage version = 10, u32 LE payload
- * length) followed by uncompressed little-endian NBT. The world is a *void flat
- * world* (`Generator: 1` + an air-only flat layer) so that everything outside
- * the hand-built realm stays void - which is how the Underworld is described in
- * the source material ("a world within the void", "sometimes these barren
- * wastelands fracture to void").
+ * length) followed by uncompressed little-endian NBT. `Generator: 1` is
+ * Bedrock's *infinite* generator, so the game grows ordinary Overworld terrain
+ * in every chunk the build does not write (the air-only flat layer is only
+ * used by the flat generator). The realm's own chunks are all written, so the
+ * Underworld still floats over its void; the Overworld spawn meadow sits just
+ * south of it with the bridge across (see world/overworld_gate.ts).
+ *
+ * Game rules are normal survival (Survival mode, drops, mobs, day and night):
+ * chosen for regular gameplay at the Overworld spawn, and world-wide.
  *
  * Version stamps (InventoryVersion, MinimumCompatibleClientVersion,
  * NetworkVersion, lastOpenedWithVersion) mirror an iPhone Bedrock 1.26.51
@@ -29,19 +33,19 @@ export interface LevelDatOptions {
 /** Game rules written to level.dat; Bedrock stores each rule as a root Int tag. */
 const GAME_RULES: Record<string, number> = {
   commandblockoutput: 0,
-  dodaylightcycle: 0, // permanently dark: the Underworld has no day
-  doentitydrops: 0,
-  dofiretick: 0, // fewer ticking blocks = smoother on phones
+  dodaylightcycle: 1, // normal days and nights (Joshua chose survival rules, Dec 2026)
+  doentitydrops: 1,
+  dofiretick: 1,
   dolimitedcrafting: 0,
-  domobloot: 0,
-  domobspawning: 0, // "map only": no mobs to fight or lag the device
-  dotiledrops: 0,
-  doweathercycle: 0,
+  domobloot: 1,
+  domobspawning: 1, // regular survival: mobs spawn, at the meadow and in the Underworld
+  dotiledrops: 1, // broken blocks drop items, so survival works
+  doweathercycle: 1,
   drowningdamage: 1,
   falldamage: 1,
   firedamage: 1,
-  keepinventory: 1,
-  mobgriefing: 0,
+  keepinventory: 0,
+  mobgriefing: 1,
   naturalregeneration: 1,
   playerssleepingpercentage: 100,
   pvp: 1,
@@ -51,8 +55,11 @@ const GAME_RULES: Record<string, number> = {
   showdeathmessages: 1,
   showtags: 1,
   spawnradius: 2,
-  tntexplodes: 0,
+  tntexplodes: 1,
 };
+
+/** Game rules that hold a number; every other rule is an on/off Byte. */
+const NUMERIC_GAME_RULES = new Set(["randomtickspeed", "spawnradius", "playerssleepingpercentage", "functioncommandlimit", "maxcommandchainlength"]);
 
 type NbtTag = { type: string; value: unknown };
 
@@ -71,42 +78,43 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
   const entries: Record<string, NbtTag> = {
     StorageVersion: nbt.int(10),
     LevelName: nbt.string(opts.levelName),
-    GameType: nbt.int(1),
+    GameType: nbt.int(0), // Survival: players start at the Overworld meadow
     Generator: nbt.int(1), // infinite / superflat base; flat layers stay air-only
     FlatWorldLayers: nbt.string(flatLayers),
     RandomSeed: nbt.long(BigInt(CONFIG.seed)),
     LevelSeed: nbt.string(opts.seed),
     LastPlayed: nbt.long(BigInt(lastPlayed)),
-    Time: nbt.int(18000), // midnight: dark sky over the wasteland
-    DayCycleStopTime: nbt.int(18000),
+    Time: nbt.long(1000n), // morning at the spawn meadow; the day cycle runs from here
+    DayCycleStopTime: nbt.int(-1), // -1 = the cycle is not stopped
     currentTick: nbt.long(0n),
     SpawnX: nbt.int(opts.spawn.x),
     SpawnY: nbt.int(opts.spawn.y),
     SpawnZ: nbt.int(opts.spawn.z),
-    difficulty: nbt.int(1),
+    spawnMobs: nbt.byte(1), // a fresh 1.26 world carries this beside the domobspawning rule
+    Difficulty: nbt.int(1), // capital D: the key the game actually reads (Easy)
     spawnV1: nbt.int(1),
-    hasBeenLoadedInCreative: nbt.int(1),
-    commandsEnabled: nbt.int(1),
-    immutableWorld: nbt.int(0),
-    startWithMapEnabled: nbt.int(0),
-    texturePacksRequired: nbt.int(0),
-    isFromLockedTemplate: nbt.int(0),
-    isFromWorldTemplate: nbt.int(0),
-    isWorldTemplateOptionLocked: nbt.int(0),
-    ConfirmedPlatformLockedContent: nbt.int(0),
+    hasBeenLoadedInCreative: nbt.byte(1),
+    commandsEnabled: nbt.byte(1),
+    immutableWorld: nbt.byte(0),
+    startWithMapEnabled: nbt.byte(0),
+    texturePacksRequired: nbt.byte(0),
+    isFromLockedTemplate: nbt.byte(0),
+    isFromWorldTemplate: nbt.byte(0),
+    isWorldTemplateOptionLocked: nbt.byte(0),
+    ConfirmedPlatformLockedContent: nbt.byte(0),
     EducationFeaturesEnabled: nbt.int(0),
     lanternLevel: nbt.int(0),
-    lightningLevel: nbt.int(0),
-    rainLevel: nbt.int(0),
+    lightningLevel: nbt.float(0),
+    rainLevel: nbt.float(0),
     NetherScale: nbt.int(8),
     limitedWorldOriginX: nbt.int(opts.spawn.x),
     limitedWorldOriginY: nbt.int(80),
     limitedWorldOriginZ: nbt.int(opts.spawn.z),
     NetherWorldType: nbt.int(0),
-    MultiplayerGame: nbt.int(1),
-    MultiplayerGameIntent: nbt.int(1),
-    LANBroadcast: nbt.int(1),
-    LANBroadcastIntent: nbt.int(1),
+    MultiplayerGame: nbt.byte(1),
+    MultiplayerGameIntent: nbt.byte(1),
+    LANBroadcast: nbt.byte(1),
+    LANBroadcastIntent: nbt.byte(1),
     PlatformBroadcastIntent: nbt.int(1),
     XBLBroadcastIntent: nbt.int(1),
     worldStartCount: nbt.long(0n),
@@ -119,30 +127,34 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
     Platform: nbt.int(2),
     prid: nbt.string(""),
     world_policies: nbt.comp({}),
-    experiments: nbt.comp({ experiments_ever_used: nbt.int(0), saved_with_toggled_experiments: nbt.int(0) }),
+    experiments: nbt.comp({ experiments_ever_used: nbt.byte(0), saved_with_toggled_experiments: nbt.byte(0) }),
     abilities: nbt.comp({
-      attackmobs: nbt.int(1),
-      attackplayers: nbt.int(1),
-      build: nbt.int(1),
-      doorsandswitches: nbt.int(1),
-      flying: nbt.int(0),
+      attackmobs: nbt.byte(1),
+      attackplayers: nbt.byte(1),
+      build: nbt.byte(1),
+      doorsandswitches: nbt.byte(1),
+      flying: nbt.byte(0),
       flySpeed: nbt.float(0.05),
-      instabuild: nbt.int(0),
-      invulnerable: nbt.int(0),
-      lightning: nbt.int(0),
-      mayfly: nbt.int(0),
-      mine: nbt.int(1),
-      op: nbt.int(1),
-      opencontainers: nbt.int(1),
+      instabuild: nbt.byte(0),
+      invulnerable: nbt.byte(0),
+      lightning: nbt.byte(0),
+      mayfly: nbt.byte(0),
+      mine: nbt.byte(1),
+      op: nbt.byte(1),
+      opencontainers: nbt.byte(1),
       permissionsLevel: nbt.int(2),
       playerPermissionsLevel: nbt.int(1),
-      teleport: nbt.int(1),
+      teleport: nbt.byte(1),
       walkSpeed: nbt.float(0.1),
     }),
   };
 
+  // Bedrock stores on/off game rules as Byte tags and numeric ones as Int.
+  // Written as Int, an on/off rule is not read at all and the game treats it as
+  // off - which is how every rule in this world (drops, mob loot, fall damage,
+  // pvp...) came out false on a 1.26 server whatever this table said.
   for (const [rule, value] of Object.entries(GAME_RULES)) {
-    entries[rule] = nbt.int(value);
+    entries[rule] = NUMERIC_GAME_RULES.has(rule) ? nbt.int(value) : nbt.byte(value);
   }
 
   return { type: "compound", name: "", value: entries as unknown as nbt.NBT["value"] } as nbt.NBT;
