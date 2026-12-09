@@ -106,3 +106,36 @@ describe("the Soul Keepers pack", () => {
     }
   });
 });
+
+describe("the Soul Keepers can actually play", () => {
+  // Found on a phone, not by the validator: a mob without these components
+  // parses, loads and spawns, and then never moves or fights. See
+  // tools/bds-smoke/CHECKLIST.md for the in-game checks.
+  const read = (f: string) => JSON.parse(readFileSync(`packs/soul-keepers-bp/entities/${f}`, "utf8"))["minecraft:entity"];
+  const mobs = ["soul_keeper_zombie.json", "soul_keeper_skeleton.json", "ashen_blaze.json", "soul_keeper_trader.json"];
+
+  for (const file of mobs) {
+    test(`${file} can walk and jump`, () => {
+      const c = read(file).components;
+      expect(c, "no minecraft:movement.basic: the mob never moves").toHaveProperty(["minecraft:movement.basic"]);
+      expect(c, "no minecraft:jump.static: the mob cannot step up a block").toHaveProperty(["minecraft:jump.static"]);
+      expect(c).toHaveProperty(["minecraft:navigation.walk"]);
+    });
+  }
+
+  for (const file of mobs.slice(0, 3)) {
+    test(`${file} hits back and can be beaten with starter gear`, () => {
+      const c = read(file).components;
+      expect(c, "no minecraft:attack: melee does no damage").toHaveProperty(["minecraft:attack"]);
+      expect(c["minecraft:health"].max, "too tough for a stone sword").toBeLessThanOrEqual(30);
+      expect(c, "no XP on death").toHaveProperty(["minecraft:experience_reward"]);
+      expect(existsSync(`packs/soul-keepers-bp/${c["minecraft:loot"].table}`)).toBe(true);
+    });
+  }
+
+  test("the trader opens a trade screen when tapped", () => {
+    const c = read("soul_keeper_trader.json").components;
+    expect(c, "the trade screen needs behavior.trade_with_player").toHaveProperty(["minecraft:behavior.trade_with_player"]);
+    expect(c, "minecraft:interact takes the tap before the trade screen can").not.toHaveProperty(["minecraft:interact"]);
+  });
+});

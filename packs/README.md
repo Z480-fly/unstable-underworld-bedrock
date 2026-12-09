@@ -4,7 +4,7 @@ Behaviour + resource pack that populates the Underworld with mobs. This is the
 **addon half** of the mob request — the map half is the Sunken City and the
 Warden's Deep Dark, already in the `.mcworld`.
 
-**Version 1.0.7.** The custom models and hand-painted textures from 1.0.6,
+**Version 1.0.8.** Mobs walk, fight and drop loot, traders trade (1.0.8 fixes). The custom models and hand-painted textures from 1.0.6,
 plus Keepers posted at 19 landmarks: Bruisers guard gates, yards and halls,
 Archers stand on towers and walls, Ashen Blazes haunt the Ashen Reaches, the
 Splice and the End Ruin, and Keeper traders keep shop at the Glassworks, the

@@ -55,18 +55,6 @@
       "minecraft:inventory": {
         "inventory_size": 8
       },
-      "minecraft:interact": {
-        "interactions": [
-          {
-            "interact_text": "action.soulkeepers.trade",
-            "use_item": false,
-            "on_interact": {
-              "event": "soulkeepers:offer_trade",
-              "target": "self"
-            }
-          }
-        ]
-      },
       "minecraft:damage_sensor": {
         "triggers": [
           {
@@ -90,17 +78,19 @@
         "can_swim": true,
         "can_pass_doors": true,
         "can_open_doors": true
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:can_climb": {},
+      "minecraft:nameable": {},
+      "minecraft:behavior.trade_with_player": {
+        "priority": 1
+      },
+      "minecraft:behavior.look_at_trading_player": {
+        "priority": 2
       }
     },
     "events": {
-      "soulkeepers:offer_trade": {
-        "queue_command": {
-          "command": [
-            "particle minecraft:villager_happy ~ ~2 ~",
-            "playsound mob.wanderingtrader.yes @a ~ ~ ~"
-          ]
-        }
-      },
       "minecraft:entity_spawned": {
         "add": {
           "component_groups": [

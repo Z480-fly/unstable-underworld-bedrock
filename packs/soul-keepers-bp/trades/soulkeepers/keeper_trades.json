@@ -1,5 +1,4 @@
 {
-  "//tiers": "A tier is either `trades` or `groups`; the first tier is always unlocked. One tier is enough here - these are not levelling trades, they are a fixed price list.",
   "tiers": [
     {
       "trades": [
