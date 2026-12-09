@@ -2,7 +2,7 @@
  * Build entry: generate the Underworld map, write a Bedrock LevelDB, and
  * pack it into an importable `.mcworld`.
  *
- *   bun run src/build.ts [--subchunk-version=9] [--no-zip]
+ *   bun run src/build.ts [--subchunk-version=9] [--no-zip] [--name="World Name"]
  */
 
 import { mkdir, rm, writeFile, stat, readdir, readFile, cp } from "node:fs/promises";
@@ -151,6 +151,8 @@ function parseArgs(argv: string[]): BuildOptions {
       options.subChunkVersion = value === 8 ? 8 : 9;
     } else if (arg === "--no-zip") {
       options.zip = false;
+    } else if (arg.startsWith("--name=")) {
+      options.worldName = arg.slice("--name=".length);
     }
   }
   return options;
