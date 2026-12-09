@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Underworld Starter Kit",
+    "description": "Gives every player a set of basic tools the first time they spawn in the Underworld.",
+    "uuid": "6e37b7db-1c85-475e-ac3a-d503257b4546",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "2566904d-b8b2-45db-8e41-daa7eb732b28",
+      "version": [1, 0, 0]
+    }
+  ]
+}

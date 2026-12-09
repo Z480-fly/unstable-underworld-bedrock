@@ -17,6 +17,12 @@ export type StateValue = string | number | boolean;
 export interface BlockState {
   readonly name: string;
   readonly states?: Readonly<Record<string, StateValue>>;
+  /**
+   * Block-state data version to write for this block. Left out for blocks this
+   * project defines (they use the writer's default); set for blocks copied
+   * from another world, so they keep the version they were saved with.
+   */
+  readonly version?: number;
 }
 
 export function bs(name: string, states?: Record<string, StateValue>): BlockState {
@@ -218,6 +224,8 @@ export const P = {
   purpurPillar: bs("minecraft:purpur_pillar", { pillar_axis: "y" }),
   goldBlock: bs("minecraft:gold_block"),
   goldOre: bs("minecraft:gold_ore"),
+  emeraldOre: bs("minecraft:emerald_ore"),
+  deepslateEmeraldOre: bs("minecraft:deepslate_emerald_ore"),
   rawGoldBlock: bs("minecraft:raw_gold_block"),
   farmland: bs("minecraft:farmland", { moisturized_amount: 7 }),
   dryFarmland: bs("minecraft:farmland", { moisturized_amount: 0 }),
@@ -277,6 +285,14 @@ export const P = {
   enchantingTableTop: bs("minecraft:enchanting_table"),
   furnace: bs("minecraft:furnace", { facing_direction: 2, lit: false }),
   chest: bs("minecraft:chest", { facing_direction: 2 }),
+  // Purgatory escape wing (purgatory_escape.ts): cell doors (legacy direction 3
+  // loads as cardinal "east", a panel in the x-plane - checked on the server), the switchboard
+  // levers and the cell-door buttons, the prison cots.
+  ironDoorLower: bs("minecraft:iron_door", { direction: 3, door_hinge_bit: false, open_bit: false, upper_block_bit: false }),
+  ironDoorUpper: bs("minecraft:iron_door", { direction: 3, door_hinge_bit: false, open_bit: false, upper_block_bit: true }),
+  floorLever: bs("minecraft:lever", { lever_direction: "up_north_south", open_bit: false }),
+  cellButtonWest: bs("minecraft:polished_blackstone_button", { button_pressed_bit: false, facing_direction: 4 }),
+  redCarpet: bs("minecraft:red_carpet"),
   // Villager workstations (geometry only — exporter does not write entities)
   blastFurnace: bs("minecraft:blast_furnace", { facing_direction: 2, lit: false }),
   smoker: bs("minecraft:smoker", { facing_direction: 2, lit: false }),

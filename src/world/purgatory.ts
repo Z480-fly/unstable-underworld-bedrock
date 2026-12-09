@@ -65,12 +65,14 @@
  */
 
 import { join } from "node:path";
+import nbt from "prismarine-nbt";
 import { readLevelDbDirectory } from "../bedrock/leveldb-reader.ts";
-import { decodeSubChunk } from "../bedrock/subchunk-reader.ts";
+import { decodeSubChunk, type PaletteEntry } from "../bedrock/subchunk-reader.ts";
 import { serializeSubChunk } from "../bedrock/subchunk.ts";
 import { P, stabilize, type BlockState } from "./blocks.ts";
 import { BEACON_TIERS } from "./beacons.ts";
 import { hash2 } from "./noise.ts";
+import { planEscapeWing, type OverlayBlock } from "./purgatory_escape.ts";
 
 export const PURGATORY = {
   /** Vendored source tables, relative to the project root. */
@@ -84,6 +86,18 @@ export const PURGATORY = {
 const CHUNK = 16;
 /** Subchunk content tag in a chunk key. */
 const SUBCHUNK_TAG = 0x2f;
+/** Block-entity tag in a chunk key (beds, chests, signs, ...). */
+const BLOCK_ENTITY_TAG = 0x31;
+
+/**
+ * Block entities that are *not* carried over. The source world's command
+ * blocks and structure blocks drove its own mechanics in its own coordinates,
+ * so copied verbatim they would teleport players to the wrong places or load
+ * structures over the Underworld; moving-block entities are pistons caught
+ * mid-push. Everything else (bed colours, chest contents, sign text, item
+ * frames, pots, lecterns, ...) is the build's own furnishing and comes along.
+ */
+const SKIPPED_BLOCK_ENTITIES = new Set(["CommandBlock", "StructureBlock", "MovingBlock", "PistonArm"]);
 
 /**
  * How the Purgatory's own storeys are lit.
@@ -318,8 +332,18 @@ export interface PurgatoryChunk {
   heights: Int16Array;
 }
 
+export interface PurgatoryBlockEntities {
+  cx: number;
+  cz: number;
+  /** Concatenated little-endian NBT compounds, already moved to world coordinates. */
+  value: Buffer;
+  count: number;
+}
+
 export interface PurgatoryRegion {
   chunks: PurgatoryChunk[];
+  /** The source's block entities per destination chunk, moved by the transplant offset. */
+  blockEntities: PurgatoryBlockEntities[];
   minCx: number;
   maxCx: number;
   minCz: number;
@@ -330,11 +354,16 @@ export interface PurgatoryRegion {
   lampsPlaced: number;
   /** Courses of glass in the office beacon, for the build log. */
   beaconCourses: number;
+  /** Blocks of the escape wing written, for the build log. */
+  escapePlaced: number;
 }
 
 /** Translate one block's palette entry, dropping any gravity block. */
-function transplantBlock(entry: { name: string; states: Record<string, string | number | boolean> }): BlockState {
-  const block: BlockState = { name: entry.name, states: entry.states };
+function transplantBlock(entry: PaletteEntry): BlockState {
+  // The source's own block-state version travels with the block. Without it
+  // the writer stamps this project's older default, and the game then
+  // "upgrades" states that are already new - the doors were the visible case.
+  const block: BlockState = { name: entry.name, states: entry.states, version: entry.version };
   return stabilize(block);
 }
 
@@ -418,12 +447,41 @@ export function loadPurgatoryRegion(projectRoot = process.cwd()): PurgatoryRegio
   const dzChunks = PURGATORY.offsetZ / CHUNK; // -16
   const dyChunks = PURGATORY.offsetY / CHUNK; // +1
 
+  // The escape wing (purgatory_escape.ts), grouped by the source subchunk
+  // that owns each block. Some of it sits in subchunks the source never
+  // saved (all air), so those are made up empty after the main pass.
+  const escape = planEscapeWing();
+  const escapeBySub = new Map<string, Array<[number, OverlayBlock]>>();
+  for (const [key, entry] of escape) {
+    const y = key % 256;
+    const rest = Math.floor(key / 256);
+    const z = (rest % 4096) - 1024;
+    const x = Math.floor(rest / 4096) - 1024;
+    const subKey = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)},${Math.floor(y / CHUNK)}`;
+    let list = escapeBySub.get(subKey);
+    if (!list) escapeBySub.set(subKey, (list = []));
+    list.push([key, entry]);
+  }
+  const replaced = new Set<number>();
+  let escapePlaced = 0;
+
+  const sources: Array<{ cx: number; cz: number; subY: number; value: Buffer | null }> = [];
   for (const [hex, value] of db) {
     // Overworld subchunk key: x i32, z i32, 0x2f tag, subchunk index. The
     // dimension-tagged (13/14 byte) nether/end subchunks are ignored on
     // purpose - only the source Overworld is transplanted.
     const where = readSubChunkKey(Buffer.from(hex, "hex"));
     if (!where) continue;
+    sources.push({ ...where, value });
+  }
+  const present = new Set(sources.map((s) => `${s.cx},${s.cz},${s.subY}`));
+  for (const subKey of escapeBySub.keys()) {
+    if (present.has(subKey)) continue;
+    const [scx, scz, ssy] = subKey.split(",").map(Number) as [number, number, number];
+    sources.push({ cx: scx, cz: scz, subY: ssy, value: null });
+  }
+
+  for (const where of sources) {
     const localCx = where.cx;
     const localCz = where.cz;
     const localSubY = where.subY;
@@ -432,12 +490,39 @@ export function loadPurgatoryRegion(projectRoot = process.cwd()): PurgatoryRegio
     const cz = localCz + dzChunks;
     const subY = localSubY + dyChunks;
 
-    const decoded = decodeSubChunk(value);
-    const layer = decoded.layers[0];
+    const layer = where.value
+      ? decodeSubChunk(where.value).layers[0]
+      : { palette: [{ name: "minecraft:air", states: {} }], ids: new Uint16Array(4096) };
     if (!layer || layer.palette.length === 0) continue;
 
     const palette: BlockState[] = layer.palette.map(transplantBlock);
     const ids = layer.ids;
+    const paletteIndexOf = (block: BlockState): number => {
+      const want = JSON.stringify(block.states ?? {});
+      let i = palette.findIndex((b) => b.name === block.name && b.version === block.version && JSON.stringify(b.states ?? {}) === want);
+      if (i < 0) {
+        palette.push(block);
+        i = palette.length - 1;
+      }
+      return i;
+    };
+
+    // The escape wing goes in first, and the lamps and beacon below never
+    // land on top of it (they only fill air the wing has not claimed).
+    for (const [key, { block, force }] of escapeBySub.get(`${localCx},${localCz},${localSubY}`) ?? []) {
+      const y = key % 256;
+      const rest = Math.floor(key / 256);
+      const z = (rest % 4096) - 1024;
+      const x = Math.floor(rest / 4096) - 1024;
+      const index = ((x - localCx * CHUNK) << 8) | ((z - localCz * CHUNK) << 4) | (y - localSubY * CHUNK);
+      if (!force) {
+        const current = palette[ids[index]!]!.name;
+        if (current !== "minecraft:air" && !current.includes("lava")) continue;
+      }
+      ids[index] = paletteIndexOf(block);
+      replaced.add(key);
+      escapePlaced++;
+    }
 
     // Hang the planned lamps. They are placed in source coordinates and this
     // subchunk is the one that owns them, so no cross-subchunk bookkeeping is
@@ -455,6 +540,7 @@ export function loadPurgatoryRegion(projectRoot = process.cwd()): PurgatoryRegio
           const beacon = beacons.get(blockKey(x, baseY + y, z));
           const lamp = beacon ?? lighting.get(blockKey(x, baseY + y, z));
           if (!lamp) continue;
+          if (replaced.has(blockKey(x, baseY + y, z))) continue;
           if (!beacon && palette[ids[index]!]!.name !== "minecraft:air") continue;
           let paletteIndex = palette.findIndex((b) => b.name === lamp.name);
           if (paletteIndex < 0) {
@@ -498,5 +584,53 @@ export function loadPurgatoryRegion(projectRoot = process.cwd()): PurgatoryRegio
       `purgatory office beacon: planned ${beaconCourses} courses but only ${beaconsPlaced} landed in a subchunk`,
     );
   }
-  return { chunks, minCx, maxCx, minCz, maxCz, subChunkCount, lampsPlaced, beaconCourses };
+  const blockEntities = transplantBlockEntities(db, replaced);
+  return { chunks, blockEntities, minCx, maxCx, minCz, maxCz, subChunkCount, lampsPlaced, beaconCourses, escapePlaced };
+}
+
+/**
+ * Re-read every block-entity record in the source, move its x/y/z by the
+ * transplant offset and re-encode it under the destination chunk's key.
+ *
+ * Without this the beds have no colour record and the chests, signs and pots
+ * import empty; Bedrock does not rebuild them from the block alone. A record
+ * whose block was overwritten by something this project put there (the
+ * beacon, the escape wing) is dropped, because a chest record on top of a
+ * wall is just junk the game logs about.
+ */
+export function transplantBlockEntities(
+  db: Map<string, Buffer>,
+  replaced: ReadonlySet<number> = new Set(),
+): PurgatoryBlockEntities[] {
+  const out: PurgatoryBlockEntities[] = [];
+  const { offsetX, offsetY, offsetZ } = PURGATORY;
+  for (const [hex, value] of db) {
+    const key = Buffer.from(hex, "hex");
+    if (key.length !== 9 || key[8] !== BLOCK_ENTITY_TAG) continue;
+    const cx = key.readInt32LE(0);
+    const cz = key.readInt32LE(4);
+    if (Math.abs(cx) > 4096 || Math.abs(cz) > 4096) continue;
+    const kept: Buffer[] = [];
+    let offset = 0;
+    while (offset < value.length) {
+      const { data: parsed, metadata } = nbt.protos.little.parsePacketBuffer("nbt", value, offset) as unknown as {
+        data: nbt.NBT;
+        metadata: { size: number };
+      };
+      offset += metadata.size;
+      const fields = parsed.value as Record<string, { type: string; value: unknown }>;
+      const id = String(fields.id?.value ?? "");
+      if (SKIPPED_BLOCK_ENTITIES.has(id)) continue;
+      const x = Number(fields.x?.value), y = Number(fields.y?.value), z = Number(fields.z?.value);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      if (replaced.has(blockKey(x, y, z))) continue;
+      fields.x = { type: "int", value: x + offsetX };
+      fields.y = { type: "int", value: y + offsetY };
+      fields.z = { type: "int", value: z + offsetZ };
+      kept.push(nbt.writeUncompressed(parsed, "little"));
+    }
+    if (kept.length === 0) continue;
+    out.push({ cx: cx + offsetX / CHUNK, cz: cz + offsetZ / CHUNK, value: Buffer.concat(kept), count: kept.length });
+  }
+  return out;
 }

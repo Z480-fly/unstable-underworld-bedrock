@@ -5,7 +5,9 @@ A **procedural reconstruction of the physical Underworld map** (the *Underworld 
 importable **Minecraft Bedrock `.mcworld`** and optimised for iPhone / mobile.
 
 > **Map only.** No simulator, no lobby, no simulator UI, no bots or NPCs, no combat systems,
-> no kits, no extra gameplay mechanics and no addons. Just the world: terrain, elevation,
+> no extra gameplay mechanics and no addons, apart from a small starter kit
+> (basic stone tools, torches and bread on each player's first spawn; see
+> `world-packs/starter-kit/`). Just the world: terrain, elevation,
 > buildings, landmarks, roads and atmosphere.
 >
 > No original map files are redistributed. Everything in `src/` is generated from the public
@@ -277,6 +279,49 @@ where it ends in the same pyramid and lit beacon block as the Underworld masts -
 silently never fires and only one of the two looks wrong. It is the top of the island and the only
 thing on Purgatory visible from the Underworld.
 
+### Purgatory: the prison you have to escape
+
+![Purgatory escape wing](docs/purgatory-escape-preview.png)
+
+**Every death sends you to Purgatory.** You wake in one of four intake cells on
+the east side of the prison hall (world x -424..-394, z -193..245). Press the
+button by the door, then:
+
+1. **Switchboard** (north): pull all three levers - one in the open, one inside an
+   open cell, one up on the balcony - for Soul Key 1.
+2. **Lava Leap** (north): easy jumps from pillar to pillar to the gold block. It
+   looks like lava but you land in water. Soul Key 2.
+3. **Mob Yard** (south): survive two small waves (zombies, then skeletons and a
+   husk). Soul Key 3.
+4. **The Jailer** (Court, south): an evoker with two skeleton guards, for players
+   holding all three keys. No vexes. He drops a Totem of Undying.
+5. Walk out through the **east gate** (on the Purgatory avenue, world z 40). What
+   you dropped when you died was put in your locker under the Evidence Room and
+   is handed back at the gate.
+
+It is pitched so a seven-year-old can finish it: railings everywhere, no lava
+you can reach, a Soul Fountain in the hub that heals, a prison kit (stone sword,
+shield, leather, bread) if you arrive with nothing, and keys are never lost - after
+your first escape, a death is just the walk from the cell to the gate. While a
+prisoner you are in Adventure mode, so nothing can be broken; your old game mode
+comes back at the gate.
+
+Anyone can walk in through the gate to farm the two **mob pits**: the Blaze Pit
+(north: blazes, wither skeletons, magma cubes) and the Raider Pit (south:
+vindicators, pillagers, witches, evokers). The world pack
+`world-packs/purgatory-escape` spawns them itself, so they work with mob spawning
+off, and drops their loot itself when mob loot is off, plus a Purgatory bonus
+(emeralds, gold, the odd diamond). The blocks are planned in
+`src/world/purgatory_escape.ts` and laid over the transplant.
+
+Two transplant bugs were fixed along the way, which is why Purgatory's iron doors
+did not load properly: every block was re-stamped with this project's older
+block-state version (so the game "upgraded" states that were already new), and
+every on/off state (`open_bit`, `upper_block_bit`, ...) was written back as an Int
+instead of a Byte. Blocks now keep their own version and types. The source's
+block entities (bed colours, chest contents, sign text) are now carried over too;
+its command blocks and structure blocks are left out.
+
 ### The wasteland between the set pieces
 
 Two things the references describe as defining the place, and which the map therefore spends the
@@ -333,6 +378,26 @@ makes a hand-built map glitch and stutter on a phone. `stabilize()` in `src/worl
 substitutes them at the single point every voxel write passes through - gravel becomes tuff (the
 ash-grey ground), sand becomes the green glazing - so no builder can put one in the world by
 accident, and `bun run inspect` fails the build if one ever reaches a subchunk palette.
+
+### Emeralds: keeper's caches and ore
+
+The Soul Keepers traders take emeralds (8, 16, 24, 32 and 48 a trade), so the world has to give
+players a way to earn them. `src/world/emeralds.ts` runs last in the scene and adds three sources:
+
+* **Eight keeper's caches.** Small domed grottos cut into the plate between the landmarks, reached
+  by a two-wide stone stair from the surface. From above the only sign is a soul lantern on a
+  chiseled deepslate block beside the stair mouth. Each grotto holds one chest titled
+  *Keeper's Cache* and a ring of emerald ore in its walls. The two near spawn hold 5 and 6 emeralds
+  (enough for the first gold trade); the three mid-range caches hold 8-10; the three far ones, out
+  in the dark west, the far north and the south-east, hold 14-16 plus a golden apple and a diamond.
+  83 emeralds in chests in all, about two-thirds of the price of every trade once.
+* **Exposed seams.** About 115 single emerald ore blocks showing in chasm and ravine walls and on
+  the plate's rim over the void.
+* **Buried ore.** About 60 more deep inside the plate, for strip miners.
+
+The chests ship with their contents: the builder writes each one's block entity (chunk tag `0x31`,
+little-endian NBT) next to the chest block, and `bun run inspect` reads every one back and checks it
+against the scene.
 
 ---
 
@@ -433,7 +498,7 @@ Everything is deterministic: `CONFIG.seed` in `src/world/config.ts` reproduces t
 ### Layout of the source
 
 ```
-src/bedrock/    Bedrock file formats: NBT writer, subchunk serializer, Data3D biome writer,
+src/bedrock/    Bedrock file formats: NBT writer, chest block entities, subchunk serializer, Data3D biome writer,
                 chunk metadata (hash + dictionary), LevelDB keys + writer, .mcworld ZIP packer,
                 level.dat builder
 src/world/      config.ts (seed, realm, versions)  layout.ts (landmark coordinates, roads,
@@ -442,6 +507,7 @@ src/world/      config.ts (seed, realm, versions)  layout.ts (landmark coordinat
                 windows, mazes, terraces)
                 areas.ts (the twenty-three landmarks)  roads.ts  decorate.ts  icon.ts
                 beacons.ts (one coloured sky mast per landmark)  veil_castle.ts
+                emeralds.ts (keeper's caches, emerald ore)
                 scene.ts (the generation pipeline, in order)  world.ts (voxel buffer + painting
                 primitives)
 src/tools/      inspect-world.ts, map-ascii.ts, landmark-audit.ts, validate-palette.ts
