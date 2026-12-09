@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Underworld Checkpoints",
+    "description": "The Underworld Map for every new player, checkpoint shrines at the landmarks, and travel between the ones you have found.",
+    "uuid": "a0fd0ab9-298f-4e04-84bd-73b4a7cfe1ee",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "790aa621-8b8c-49ca-bbc0-d468d1c17361",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.0.0" },
+    { "module_name": "@minecraft/server-ui", "version": "2.0.0" }
+  ]
+}

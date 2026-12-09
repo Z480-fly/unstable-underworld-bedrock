@@ -2,7 +2,7 @@
  * Build entry: generate the Underworld map, write a Bedrock LevelDB, and
  * pack it into an importable `.mcworld`.
  *
- *   bun run src/build.ts [--subchunk-version=9] [--no-zip]
+ *   bun run src/build.ts [--subchunk-version=9] [--no-zip] [--name="World Name"]
  */
 
 import { mkdir, rm, writeFile, stat, readdir, readFile, cp } from "node:fs/promises";
@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CONFIG, REALM, CHUNKS_X, CHUNKS_Z } from "./world/config.ts";
 import { buildSceneWorld } from "./world/scene.ts";
+import { checkpointsModule, type PlacedCheckpoint } from "./world/checkpoints.ts";
+import { mapKey, mapRecord, paintUnderworldMap } from "./world/underworld_map.ts";
 import { renderMapImage } from "./world/icon.ts";
 import { buildLevelDat } from "./bedrock/leveldat.ts";
 import { BedrockWorldDb, CHUNK_TAG, chunkKey } from "./bedrock/world-writer.ts";
@@ -44,45 +46,41 @@ interface WorldPackReference {
 }
 
 /**
- * The pack UUIDs to bake into the world, read from the pack manifests.
+ * Copy the Soul Keepers packs (`packs/soul-keepers-bp` and `-rp`) into the
+ * world, under `behavior_packs/soul_keepers_bp` and `resource_packs/soul_keepers_rp`,
+ * and return the two references for `world_behavior_packs.json` and
+ * `world_resource_packs.json`.
  *
- * A linked behaviour/resource pair is a *single* entry in
- * `world_behavior_packs.json`, with the resource pack named under
- * `dependencies` — that is how Bedrock records "these two travel together",
- * and it is why the resource pack does not also need its own behaviour entry.
+ * Built in like this, the Keepers are simply there when the world opens: nobody
+ * has to import the add-on first, and an older Soul Keepers in the player's
+ * profile cannot stand in for the version the world was built for.
  *
- * Returns an empty list when the pack folders are not present, because a world
- * with no add-ons in it is still a perfectly good world and the build should
- * not fail just because someone deleted the packs.
+ * Returns nulls when the pack folders are not present, because a world with no
+ * add-ons in it is still a perfectly good world.
  */
-function worldPackReferences(kind: "behaviour" | "resource" = "behaviour"): WorldPackReference[] {
-  const read = (folder: string): { uuid: string; version: number[]; dependencies?: Array<{ uuid: string; version?: number[] }> } | null => {
+async function embedSoulKeepers(
+  worldDir: string,
+): Promise<{ behaviour: WorldPackReference | null; resource: WorldPackReference | null }> {
+  const embed = async (source: string, kind: string, folder: string): Promise<WorldPackReference | null> => {
+    const from = join(process.cwd(), "packs", source);
+    let header: { uuid: string; version: number[] };
     try {
-      const raw = readFileSync(join(process.cwd(), "packs", folder, "manifest.json"), "utf8");
-      const parsed = JSON.parse(raw) as {
-        header: { uuid: string; version: number[] };
-        dependencies?: Array<{ uuid: string; version?: number[] }>;
-      };
-      return { uuid: parsed.header.uuid, version: parsed.header.version, dependencies: parsed.dependencies };
+      header = (JSON.parse(readFileSync(join(from, "manifest.json"), "utf8")) as { header: typeof header }).header;
     } catch {
       return null;
     }
+    await cp(from, join(worldDir, kind, folder), { recursive: true, filter: (path) => !path.endsWith(".md") });
+    return { pack_id: header.uuid, version: header.version };
   };
-
-  const rp = read("soul-keepers-rp");
-  const bp = read("soul-keepers-bp");
-  if (!rp || !bp) return [];
-
-  if (kind === "resource") return [{ pack_id: rp.uuid, version: rp.version }];
-  const dependencies: Record<string, number[]> = {};
-  for (const dep of bp.dependencies ?? []) dependencies[dep.uuid] = dep.version ?? bp.version;
-  return [{ pack_id: bp.uuid, version: bp.version, dependencies }];
+  const resource = await embed("soul-keepers-rp", "resource_packs", "soul_keepers_rp");
+  const behaviour = await embed("soul-keepers-bp", "behavior_packs", "soul_keepers_bp");
+  return { behaviour, resource };
 }
 
 /**
  * Behaviour packs that ship *inside* the world, under `behavior_packs/<folder>`.
  *
- * Unlike the Soul Keepers packs, these are not imported separately: Bedrock
+ * Like the Soul Keepers packs, these are not imported separately: Bedrock
  * loads a pack embedded in the world as long as `world_behavior_packs.json`
  * names it, so they are simply on when the world opens. Source lives in
  * `world-packs/<source>`.
@@ -92,6 +90,8 @@ const EMBEDDED_BEHAVIOUR_PACKS: Array<{ source: string; folder: string }> = [
   { source: "starter-kit", folder: "underworld_starter_kit" },
   // Every death sends you to Purgatory; the escape, its mobs and loot.
   { source: "purgatory-escape", folder: "underworld_purgatory_escape" },
+  // The Underworld Map, checkpoint shrines and travel between them.
+  { source: "checkpoints", folder: "underworld_checkpoints" },
 ];
 
 function embeddedPackReference(source: string): WorldPackReference {
@@ -105,7 +105,11 @@ function embeddedPackReference(source: string): WorldPackReference {
  * The starter kit also gets its generated starter-chest function, placed at
  * `chest` (see `src/world/starter_chest.ts`).
  */
-async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<WorldPackReference[]> {
+async function embedBehaviourPacks(
+  worldDir: string,
+  chest: BlockPos,
+  checkpoints: readonly PlacedCheckpoint[],
+): Promise<WorldPackReference[]> {
   const refs: WorldPackReference[] = [];
   for (const pack of EMBEDDED_BEHAVIOUR_PACKS) {
     const from = join(process.cwd(), "world-packs", pack.source);
@@ -126,6 +130,12 @@ async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<W
     escapeLayoutModule(),
     "utf8",
   );
+  // Same for the checkpoints: the shrines and the script share one plan.
+  await writeFile(
+    join(worldDir, "behavior_packs", "underworld_checkpoints", "scripts", "checkpoints.js"),
+    checkpointsModule(checkpoints),
+    "utf8",
+  );
   return refs;
 }
 
@@ -141,6 +151,8 @@ function parseArgs(argv: string[]): BuildOptions {
       options.subChunkVersion = value === 8 ? 8 : 9;
     } else if (arg === "--no-zip") {
       options.zip = false;
+    } else if (arg.startsWith("--name=")) {
+      options.worldName = arg.slice("--name=".length);
     }
   }
   return options;
@@ -194,7 +206,7 @@ async function main(): Promise<void> {
   await mkdir(distDir, { recursive: true });
   await mkdir(join(process.cwd(), "docs"), { recursive: true });
 
-  const { world } = buildSceneWorld(log);
+  const { world, checkpoints } = buildSceneWorld(log);
 
   log("rendering map image...");
   const icon = renderMapImage(world, 768);
@@ -212,24 +224,22 @@ async function main(): Promise<void> {
   await writeFile(join(worldDir, "levelname.txt"), options.worldName, "utf8");
   await writeFile(join(worldDir, "world_icon.jpeg"), icon);
   // iOS Bedrock expects these files to exist; missing them can cause some
-  // devices to reject the import outright. What goes *in* them is the whole
-  // question of whether the Soul Keepers are live the moment the world opens.
-  //
-  // Written as "[]" they import fine and the player gets a world with no mobs
-  // in it and no indication why. Written with the pack UUIDs, the world asks
-  // for those packs by name, so importing the two .mcpack files once into the
-  // profile is enough and the mobs are simply there. The UUIDs are read from
-  // the manifests rather than typed in here, because a duplicated UUID is a
-  // dependency that silently does not resolve.
+  // devices to reject the import outright. Every pack the world uses is built
+  // into it (see `embedSoulKeepers` and `embedBehaviourPacks`), and these files
+  // name them, so the Soul Keepers, the starter kit and Purgatory are all on
+  // the moment the world opens.
   // The starter chest stands on the floor beside the spawn, in a spot it fits.
   const chest = findStarterChestSpot(spawn, (x, y, z) => world.get(x, y, z)?.name);
   log(`starter chest at ${chest.x} ${chest.y} ${chest.z}`);
-  const behaviourPacks = [...worldPackReferences(), ...(await embedBehaviourPacks(worldDir, chest))];
-  if (behaviourPacks.length) {
-    log(`world references ${behaviourPacks.length} behaviour / ${worldPackReferences("resource").length} resource pack(s)`);
-  }
+  const soulKeepers = await embedSoulKeepers(worldDir);
+  const behaviourPacks = [
+    ...(soulKeepers.behaviour ? [soulKeepers.behaviour] : []),
+    ...(await embedBehaviourPacks(worldDir, chest, checkpoints)),
+  ];
+  const resourcePacks = soulKeepers.resource ? [soulKeepers.resource] : [];
+  log(`world embeds ${behaviourPacks.length} behaviour / ${resourcePacks.length} resource pack(s)`);
   await writeFile(join(worldDir, "world_behavior_packs.json"), JSON.stringify(behaviourPacks), "utf8");
-  await writeFile(join(worldDir, "world_resource_packs.json"), JSON.stringify(worldPackReferences("resource")), "utf8");
+  await writeFile(join(worldDir, "world_resource_packs.json"), JSON.stringify(resourcePacks), "utf8");
 
   log("writing chunks to LevelDB...");
   const db = await BedrockWorldDb.open(join(worldDir, "db"));
@@ -307,6 +317,11 @@ async function main(): Promise<void> {
     await db.put(chunkKey(cx, cz, 0, CHUNK_TAG.BlockEntity), value);
   }
   log(`wrote ${world.chests.length} filled chest(s) in ${blockEntities.size} chunk(s)`);
+
+  // The Underworld Map: painted, locked, and stored under its own map_<id> key.
+  // Its item waits in the map vault chest (one of the chests above).
+  await db.put(mapKey(), mapRecord(paintUnderworldMap(world, checkpoints)));
+  log(`painted the Underworld Map (${checkpoints.length} checkpoints)`);
 
   // -- Purgatory: transplant the user's region east of nothing, west of the
   // realm, so the world reads OVERWORLD -> UNDERWORLD -> PURGATORY as one
