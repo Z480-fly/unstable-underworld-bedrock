@@ -292,6 +292,70 @@ async function purgatory(p) {
   report(p.hasTag("uw_prisoner") && d(p.location, jail) < 1.5, "no map travel out of Purgatory", fmt(p.location));
 }
 
+// --- Farlands base (orbital weapons) ---------------------------------------------
+
+function farlandsProgress() {
+  try { return world.scoreboard.getObjective("farlands")?.getScore("progress") ?? 0; } catch { return 0; }
+}
+function countNear(type, at, r) {
+  try { return dim().getEntities({ type, location: at, maxDistance: r }).length; } catch { return -1; }
+}
+async function farlands(p) {
+  const F = CONFIG.farlands;
+  // Free the earlier checks' ticking areas: the base builder and the strikes need some.
+  for (const a of ["smoke_cp", "smoke_vault", "smoke_cache", "smoke_post"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
+  // The base builds itself a minute after the world opens; give it up to 6 minutes.
+  let waited = 0;
+  while (farlandsProgress() < F.steps && waited < 20 * 360) { await sleep(100); waited += 100; }
+  report(farlandsProgress() >= F.steps, "Farlands base builds itself", `progress ${farlandsProgress()}/${F.steps} after ${Math.round(waited / 20)} s`);
+  dim().runCommand(`tickingarea add circle ${F.hub.x} ${F.hub.y} ${F.hub.z} 2 smoke_hub true`);
+  dim().runCommand(`tickingarea add circle ${F.pad.x} ${F.pad.y} ${F.pad.z} 1 smoke_gate true`);
+  await sleep(100);
+  const pad = dim().getBlock(F.pad);
+  report(pad?.typeId === "minecraft:crying_obsidian", "Farlands gate pad in the Underworld", `${pad?.typeId} at ${F.pad.x} ${F.pad.y} ${F.pad.z}`);
+  // Through the gate.
+  p.teleport({ x: F.pad.x + 3.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
+  await sleep(20);
+  p.teleport({ x: F.pad.x + 0.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
+  await sleep(30);
+  report(d(p.location, F.arrive) < 3, "gate sends you to the Farlands", fmt(p.location));
+  const button = dim().getBlock({ x: F.console.x, y: F.console.y + 1, z: F.console.z });
+  report(button?.typeId === "minecraft:polished_blackstone_button", "target computer button", String(button?.typeId));
+  const chest = dim().getBlock(F.chest)?.getComponent("minecraft:inventory")?.container;
+  let rods = 0;
+  for (let i = 0; i < (chest?.size ?? 0); i++) if ((chest.getItem(i)?.nameTag ?? "").includes("DETONATOR")) rods++;
+  report(rods >= 1, "detonators in the chest", `${rods} detonators`);
+  // Fall off: caught and put back on the deck.
+  await sleep(60); // past the gate's 3-second cooldown
+  p.teleport({ x: F.hub.x + 0.5, y: F.hub.y - 60, z: F.hub.z + 40.5 });
+  await sleep(20);
+  report(d(p.location, F.arrive) < 3, "falling off the base is caught", fmt(p.location));
+  // Fire ORBITAL TNT from the Farlands at an Underworld landmark, 50,000 blocks away.
+  const t = F.target;
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${t.x} ${t.z}`);
+  let tnt = 0;
+  for (let i = 0; i < 30 && tnt < 30; i++) { await sleep(10); tnt = Math.max(tnt, countNear("minecraft:tnt", { x: t.x, y: t.y, z: t.z }, 40)); }
+  report(tnt >= 30, "ORBITAL TNT lands 50,000 blocks away", `${tnt} TNT seen at ${t.name}`);
+  // A facility weapon: the Wither Cannon's real skulls.
+  p.runCommand(`scriptevent orbital:farlands fire wither ${t.x} ${t.z}`);
+  let skulls = 0;
+  for (let i = 0; i < 60 && skulls < 5; i++) { await sleep(10); skulls = Math.max(skulls, countNear("orbital:wither_skull", { x: t.x, y: t.y + 30, z: t.z }, 60)); }
+  report(skulls >= 5, "Wither Cannon fires from the Farlands", `${skulls} skulls seen`);
+  // A protected zone is refused: nothing drops on the spawn meadow.
+  await sleep(20 * 9);
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${Math.floor(CONFIG.spawn.x)} ${Math.floor(CONFIG.spawn.z)}`);
+  await sleep(20 * 6);
+  const atSpawn = countNear("minecraft:tnt", CONFIG.spawn, 40);
+  report(atSpawn === 0, "spawn is protected from strikes", `${atSpawn} TNT at spawn`);
+  // Home again.
+  p.teleport({ x: F.homePad.x + 0.5, y: F.homePad.y + 1, z: F.homePad.z + 0.5 });
+  await sleep(30);
+  report(d(p.location, F.back) < 3, "pad home returns you to the Gate Field", fmt(p.location));
+  for (const a of ["smoke_hub", "smoke_gate"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
+  p.teleport(CONFIG.spawn);
+  await sleep(20);
+}
+
 // --- run ---------------------------------------------------------------------
 
 async function run() {
@@ -316,6 +380,7 @@ async function run() {
   await guard("trader", () => trader(p));
   await guard("landmark post", () => landmarkPost(p));
   await guard("checkpoints", () => checkpoints(p));
+  await guard("farlands", () => farlands(p));
   await guard("purgatory", () => purgatory(p));
   console.warn(`[smoke] DONE failures=${failures}`);
 }

@@ -117,7 +117,7 @@ function padFits(world: World, cx: number, cz: number, strict: boolean): number 
 }
 
 /** Nearest spot to `near` where a pad fits, searching outwards ring by ring. */
-function findShrineSpot(world: World, near: { x: number; z: number }): { x: number; z: number; deck: number } | undefined {
+export function findShrineSpot(world: World, near: { x: number; z: number }): { x: number; z: number; deck: number } | undefined {
   for (const strict of [true, false]) {
     for (let r = 3; r <= 18; r++) {
       let best: { x: number; z: number; deck: number; d: number } | undefined;

@@ -1,0 +1,7 @@
+{
+  "resource_pack_name": "orbital_weapons",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "orbital_remote": { "textures": "textures/items/carrot_on_a_stick" }
+  }
+}
