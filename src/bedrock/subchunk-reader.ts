@@ -25,12 +25,24 @@
 
 import { NbtLeReader } from "./nbt-le-reader.ts";
 
+const TAG_END = 0x00;
+const TAG_BYTE = 0x01;
+const TAG_COMPOUND = 0x0a;
+
 export const SUBCHUNK_BLOCK_COUNT = 4096;
 
 /** A palette entry's block name plus its flattened state values. */
 export interface PaletteEntry {
   name: string;
   states: Record<string, string | number | boolean>;
+  /**
+   * The block-state data version the entry was saved with. Kept so a block
+   * copied out of another world can be written back with *its own* version:
+   * stamping an older one makes the game run its state upgraders over states
+   * that are already in the newer format (which is how the transplanted
+   * Purgatory's doors broke).
+   */
+  version?: number;
 }
 
 export interface SubChunkLayer {
@@ -57,12 +69,37 @@ function normalizeStates(raw: unknown): Record<string, string | number | boolean
 }
 
 function readPaletteEntry(reader: NbtLeReader): PaletteEntry {
-  const { value } = reader.namedTag();
-  const compound = value as { name?: unknown; states?: unknown };
-  return {
-    name: typeof compound?.name === "string" ? compound.name : "minecraft:air",
-    states: normalizeStates(compound?.states),
-  };
+  // Read by hand rather than through `namedTag`, because the tag *type* of a
+  // state matters: Bedrock stores every bit state (open_bit, upper_block_bit,
+  // top_slot_bit, ...) as a Byte, and a Byte that comes back as a plain number
+  // is re-written as an Int - a state the game does not recognise. Bytes are
+  // therefore returned as booleans, which the writer turns back into Bytes.
+  const rootType = reader.u8();
+  reader.str(); // root name, always empty
+  const entry: PaletteEntry = { name: "minecraft:air", states: {} };
+  if (rootType !== TAG_COMPOUND) {
+    reader.payload(rootType);
+    return entry;
+  }
+  for (;;) {
+    const type = reader.u8();
+    if (type === TAG_END) break;
+    const key = reader.str();
+    if (key === "states" && type === TAG_COMPOUND) {
+      for (;;) {
+        const stateType = reader.u8();
+        if (stateType === TAG_END) break;
+        const stateKey = reader.str();
+        if (stateType === TAG_BYTE) entry.states[stateKey] = reader.i8() !== 0;
+        else Object.assign(entry.states, normalizeStates({ [stateKey]: reader.payload(stateType) }));
+      }
+    } else {
+      const value = reader.payload(type);
+      if (key === "name" && typeof value === "string") entry.name = value;
+      else if (key === "version" && typeof value === "number") entry.version = value;
+    }
+  }
+  return entry;
 }
 
 /** Decode one subchunk payload into its layers of palette + indices. */

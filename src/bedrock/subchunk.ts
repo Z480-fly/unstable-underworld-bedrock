@@ -95,7 +95,7 @@ export function serializeSubChunk(
 
   for (let i = 0; i < paletteSize; i++) {
     const entry = palette[i]!;
-    writeBlockPaletteEntry(w, entry.name, entry.states, paletteVersion);
+    writeBlockPaletteEntry(w, entry.name, entry.states, entry.version ?? paletteVersion);
   }
 
   return w.toBuffer();
