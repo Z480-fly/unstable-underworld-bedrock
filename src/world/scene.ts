@@ -11,6 +11,7 @@
 
 import { buildAllAreas } from "./areas.ts";
 import { decorate } from "./decorate.ts";
+import { placeEmeralds, type EmeraldStats } from "./emeralds.ts";
 import { buildPurgatoryApproach } from "./purgatory_approach.ts";
 import { buildLandmarkPaths, buildPurgatoryAvenue, buildRoadNetwork } from "./roads.ts";
 import { carveChasmWalls, generateTerrain, type TerrainStats } from "./terrain.ts";
@@ -19,6 +20,7 @@ import { World } from "./world.ts";
 export interface Scene {
   world: World;
   terrain: TerrainStats;
+  emeralds: EmeraldStats;
 }
 
 /**
@@ -62,5 +64,12 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
       ? `purgatory avenue: ${avenue.painted} lit glass columns, x ${avenue.from.x}..${avenue.to.x} at z ${avenue.from.z}`
       : "purgatory avenue: NOT BUILT",
   );
-  return { world, terrain };
+  // Emeralds go in last, so no later pass can bury a cache entrance.
+  const emeralds = placeEmeralds(world);
+  log(
+    `emeralds: ${emeralds.caches.length} keeper's caches (${emeralds.chestEmeralds} emeralds in chests), ` +
+      `ore ${emeralds.grottoOre} in grottos + ${emeralds.seamOre} seams + ${emeralds.buriedOre} buried` +
+      (emeralds.missing.length ? `; NO SITE for ${emeralds.missing.join(", ")}` : ""),
+  );
+  return { world, terrain, emeralds };
 }

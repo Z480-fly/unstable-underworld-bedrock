@@ -27,6 +27,7 @@
  */
 
 import { ClassicLevel } from "classic-level";
+import nbt from "prismarine-nbt";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -150,6 +151,7 @@ interface DatabaseScan {
   dictionary?: Buffer;
   /** Number of distinct chunks referenced by the database. */
   chunkCount: number;
+  blockEntities: MetaRecord[];
 }
 
 interface ParsedLayer {
@@ -232,6 +234,7 @@ async function inspectDatabase(dbDir: string, report: Report): Promise<DatabaseS
   const metaHashes: MetaRecord[] = [];
   const blendingData: MetaRecord[] = [];
   const actorDigest: MetaRecord[] = [];
+  const blockEntities: MetaRecord[] = [];
   let dictionary: Buffer | undefined;
   const namedKeys: string[] = [];
   const malformed: string[] = [];
@@ -263,6 +266,8 @@ async function inspectDatabase(dbDir: string, report: Report): Promise<DatabaseS
       blendingData.push({ cx: info.cx, cz: info.cz, value });
     } else if (info.tag === CHUNK_TAG.ActorDigestVersion) {
       actorDigest.push({ cx: info.cx, cz: info.cz, value });
+    } else if (info.tag === CHUNK_TAG.BlockEntity) {
+      blockEntities.push({ cx: info.cx, cz: info.cz, value });
     }
   }
 
@@ -335,6 +340,7 @@ async function inspectDatabase(dbDir: string, report: Report): Promise<DatabaseS
     actorDigest,
     dictionary,
     chunkCount: chunkSet.size,
+    blockEntities,
   };
 }
 
@@ -783,6 +789,52 @@ function inspectZip(zipPath: string, report: Report): void {
   check(report, names.some((n) => n.startsWith("db/") && /\.(ldb|log)$/.test(n)), "zip", "the db/ directory holds no tables");
 }
 
+/**
+ * Filled chests: every BlockEntity record must decode as back-to-back
+ * little-endian NBT, every chest in it must sit in its own chunk on a chest
+ * block, and the set must be exactly the chests the scene placed - with the
+ * same items - so a keeper's cache can never import empty.
+ */
+function inspectBlockEntities(scene: Scene, records: MetaRecord[], report: Report): void {
+  const expected = new Map<string, (typeof scene.world.chests)[number]>(scene.world.chests.map((c) => [`${c.x},${c.y},${c.z}`, c]));
+  const seen = new Set<string>();
+  let emeralds = 0;
+  for (const record of records) {
+    let offset = 0;
+    while (offset < record.value.length) {
+      let parsed: { data: nbt.NBT; metadata: { size: number } };
+      try {
+        parsed = (nbt as unknown as { protos: { little: { parsePacketBuffer: (t: string, b: Buffer, o: number) => typeof parsed } } })
+          .protos.little.parsePacketBuffer("nbt", record.value, offset);
+      } catch (error) {
+        fail(report, "chests", `chunk ${record.cx},${record.cz}: block entity NBT does not parse - ${String(error)}`);
+        break;
+      }
+      offset += parsed.metadata.size;
+      const be = nbt.simplify(parsed.data) as {
+        id?: string;
+        x: number;
+        y: number;
+        z: number;
+        Items?: Array<{ Name: string; Count: number; Slot: number }>;
+      };
+      const where = `${be.x},${be.y},${be.z}`;
+      check(report, be.id === "Chest", "chests", `${where}: block entity id is ${be.id}, expected Chest`);
+      check(report, be.x >> 4 === record.cx && be.z >> 4 === record.cz, "chests", `${where} filed under chunk ${record.cx},${record.cz}`);
+      check(report, scene.world.get(be.x, be.y, be.z)?.name === "minecraft:chest", "chests", `${where}: no chest block under the block entity`);
+      const want = expected.get(where);
+      if (!check(report, want !== undefined, "chests", `${where}: chest the scene did not place`) || !want) continue;
+      seen.add(where);
+      const got = (be.Items ?? []).map((i) => `${i.Slot}:${i.Name}x${i.Count}`).sort().join(" ");
+      const wanted = want.items.map((i) => `${i.slot}:${i.name}x${i.count}`).sort().join(" ");
+      check(report, got === wanted, "chests", `${where}: items ${got} != ${wanted}`);
+      for (const item of be.Items ?? []) if (item.Name === "minecraft:emerald") emeralds += item.Count;
+    }
+  }
+  check(report, seen.size === expected.size, "chests", `${seen.size} of ${expected.size} filled chests were written`);
+  console.log(`\nfilled chests: ${seen.size} read back (${emeralds} emeralds)`);
+}
+
 async function main(): Promise<void> {
   const arg = process.argv[2];
   const zipPath = arg ?? join(process.cwd(), "dist", "Underworld-Simulator-Remastered.mcworld");
@@ -798,6 +850,7 @@ async function main(): Promise<void> {
     await inspectGeneratorRoundTrip(scene, scan.subChunks, report);
     await inspectLandmarkSurvival(scan.subChunks, report);
     await inspectData3D(scene, scan.data3D, report);
+    inspectBlockEntities(scene, scan.blockEntities, report);
   } else {
     await inspectData3D(undefined, scan.data3D, report);
   }

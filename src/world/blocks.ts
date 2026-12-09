@@ -185,6 +185,8 @@ export const P = {
   purpurPillar: bs("minecraft:purpur_pillar", { pillar_axis: "y" }),
   goldBlock: bs("minecraft:gold_block"),
   goldOre: bs("minecraft:gold_ore"),
+  emeraldOre: bs("minecraft:emerald_ore"),
+  deepslateEmeraldOre: bs("minecraft:deepslate_emerald_ore"),
   rawGoldBlock: bs("minecraft:raw_gold_block"),
   farmland: bs("minecraft:farmland", { moisturized_amount: 7 }),
   dryFarmland: bs("minecraft:farmland", { moisturized_amount: 0 }),
