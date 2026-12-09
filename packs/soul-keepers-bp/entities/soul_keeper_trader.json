@@ -8,50 +8,53 @@
     },
     "components": {
       "minecraft:type_family": {
-        "family": ["soul_keeper", "trader", "undead"]
+        "family": [
+          "soul_keeper",
+          "trader",
+          "undead"
+        ]
       },
       "minecraft:health": {
         "value": 30,
         "max": 30
       },
       "minecraft:collision_box": {
-        "width": 0.6,
-        "height": 1.9
+        "width": 0.8,
+        "height": 2.5
       },
       "minecraft:pushable": {
         "is_pushable": true,
         "is_pushable_by_piston": true,
         "pushable_by_player": true
       },
-      "minecraft:push_through": { "value": 1.0 },
-      "minecraft:physics": {},
-      "minecraft:movement": { "value": 0.24 },
-      "minecraft:underwater_movement": {},
-      "minecraft:navigation": {
-        "can_path_over_water": true,
-        "can_swim": true,
-        "can_pass_doors": true,
-        "can_open_doors": true
+      "minecraft:push_through": {
+        "value": 1.0
       },
-      "minecraft:behavior.float": { "priority": 0 },
-      "minecraft:behavior.panic": { "priority": 1, "speed_multiplier": 1.4 },
-      "minecraft:behavior.look_at_player": { "priority": 2, "look_distance": 8, "look_time": 2 },
-      "minecraft:behavior.look_at_target": { "priority": 3 },
-      "minecraft:behavior.random_stroll": { "priority": 4, "speed_multiplier": 0.6 },
-
-      "//": "Trades live in a separate file. The component's only accepted properties are display_name, new_screen, persist_trades and table - there is no inline trade list, so `table` is a *path* to trades/soulkeepers/keeper_trades.json, not a namespaced id.",
+      "minecraft:physics": {},
+      "minecraft:movement": {
+        "value": 0.24
+      },
+      "minecraft:underwater_movement": {},
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
+      "minecraft:behavior.look_at_player": {
+        "priority": 2,
+        "look_distance": 8,
+        "look_time": 2
+      },
+      "minecraft:behavior.look_at_target": {
+        "priority": 3
+      },
       "minecraft:trade_table": {
         "table": "trades/soulkeepers/keeper_trades.json",
         "display_name": "action.soulkeepers.trade",
         "new_screen": true,
         "persist_trades": false
       },
-
       "minecraft:inventory": {
         "inventory_size": 8
       },
-
-      "//": "`interact_text`, `use_item` and `on_interact` are properties of an entry in `interactions`, not of the component itself. Set directly on the component they are silently ignored and the mob has no way to be interacted with at all.",
       "minecraft:interact": {
         "interactions": [
           {
@@ -64,7 +67,6 @@
           }
         ]
       },
-
       "minecraft:damage_sensor": {
         "triggers": [
           {
@@ -82,36 +84,59 @@
             "damage_multiplier": 0.5
           }
         ]
+      },
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "can_swim": true,
+        "can_pass_doors": true,
+        "can_open_doors": true
       }
     },
     "events": {
       "soulkeepers:offer_trade": {
-        "sequence": [
-          {
-            "set": {
-              "component_groups": ["group.soulkeepers.offering"]
-            }
-          },
-          {
-            "wait": { "duration": 0.5 }
-          },
-          {
-            "remove": {
-              "component_groups": ["group.soulkeepers.offering"]
-            }
-          }
-        ]
+        "queue_command": {
+          "command": [
+            "particle minecraft:villager_happy ~ ~2 ~",
+            "playsound mob.wanderingtrader.yes @a ~ ~ ~"
+          ]
+        }
+      },
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": [
+            "soulkeepers:wanderer"
+          ]
+        }
+      },
+      "soulkeepers:become_stall_keeper": {
+        "remove": {
+          "component_groups": [
+            "soulkeepers:wanderer"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "soulkeepers:stall_keeper"
+          ]
+        }
       }
     },
     "component_groups": {
-      "group.soulkeepers.offering": {
-        "minecraft:particle_effect": {
-          "events": [
-            {
-              "particle_effect": "soulkeepers:trade_offer"
-            }
-          ]
+      "soulkeepers:wanderer": {
+        "minecraft:behavior.random_stroll": {
+          "priority": 4,
+          "speed_multiplier": 0.6
+        },
+        "minecraft:behavior.panic": {
+          "priority": 1,
+          "speed_multiplier": 1.4
         }
+      },
+      "soulkeepers:stall_keeper": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:persistent": {}
       }
     }
   }

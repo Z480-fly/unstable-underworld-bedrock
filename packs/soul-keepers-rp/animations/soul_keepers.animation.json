@@ -2,7 +2,6 @@
   "format_version": "1.10.0",
   "animations": {
     "animation.soulkeepers.projectile.billboard": {
-      "//": "A 2D sprite has no facing of its own, so it is rotated to match the camera every frame. Without this the wither skull renders as a flat card that only looks right from one direction.",
       "loop": true,
       "bones": {
         "body": {
@@ -10,6 +9,155 @@
             "query.camera_rotation(0)",
             "query.camera_rotation(1) - query.body_y_rotation",
             0.0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.look_at_target": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "query.target_x_rotation",
+            "query.target_y_rotation",
+            0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.walk": {
+      "loop": true,
+      "bones": {
+        "rightLeg": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 40 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17 + 180) * 40 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17 + 180) * 25 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 25 * query.modified_move_speed",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.breathe": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            "math.sin(query.life_time * 90) * 1.5",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.float": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 100) * 1.2",
+            0
+          ]
+        },
+        "tatters": {
+          "rotation": [
+            "math.sin(query.life_time * 140) * 4 + query.modified_move_speed * 20",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.blaze": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 90) * 1.5",
+            0
+          ]
+        },
+        "rods": {
+          "rotation": [
+            0,
+            "query.life_time * 70",
+            0
+          ]
+        },
+        "smoke": {
+          "rotation": [
+            0,
+            "query.life_time * -120",
+            0
+          ]
+        },
+        "rUpper": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 120) * 0.6",
+            0
+          ]
+        },
+        "lUpper": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 120 + 90) * 0.6",
+            0
+          ]
+        },
+        "rFore": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 120 + 45) * 0.8",
+            0
+          ]
+        },
+        "lFore": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 120 + 135) * 0.8",
+            0
+          ]
+        }
+      }
+    },
+    "animation.soulkeepers.trader_idle": {
+      "loop": true,
+      "bones": {
+        "lantern": {
+          "rotation": [
+            "math.sin(query.life_time * 110) * 6",
+            0,
+            "math.cos(query.life_time * 80) * 4"
+          ]
+        },
+        "robe": {
+          "rotation": [
+            "query.modified_move_speed * 15",
+            0,
+            0
           ]
         }
       }

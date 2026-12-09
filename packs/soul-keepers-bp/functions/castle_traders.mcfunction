@@ -37,11 +37,11 @@ execute positioned -159.5 47 166.5 as @e[type=minecraft:villager,r=1.5,tag=!uw_c
 execute positioned -159.5 47 166.5 as @e[type=minecraft:villager,r=1.5,tag=uw_stall_4] run tag @s add uw_castle_stall
 
 # Stall 5: soul keeper
-execute positioned -167.5 47 155.5 if entity @p[r=48] unless entity @e[type=soulkeepers:soul_keeper_trader,tag=uw_stall_5] run summon soulkeepers:soul_keeper_trader -167.5 47 155.5
+execute positioned -167.5 47 155.5 if entity @p[r=48] unless entity @e[type=soulkeepers:soul_keeper_trader,tag=uw_stall_5] run summon soulkeepers:soul_keeper_trader -167.5 47 155.5 0 0 soulkeepers:become_stall_keeper
 execute positioned -167.5 47 155.5 as @e[type=soulkeepers:soul_keeper_trader,r=1.5,tag=!uw_castle_stall,c=1] run tag @s add uw_stall_5
 execute positioned -167.5 47 155.5 as @e[type=soulkeepers:soul_keeper_trader,r=1.5,tag=uw_stall_5] run tag @s add uw_castle_stall
 
 # Stall 6: soul keeper
-execute positioned -157.5 47 155.5 if entity @p[r=48] unless entity @e[type=soulkeepers:soul_keeper_trader,tag=uw_stall_6] run summon soulkeepers:soul_keeper_trader -157.5 47 155.5
+execute positioned -157.5 47 155.5 if entity @p[r=48] unless entity @e[type=soulkeepers:soul_keeper_trader,tag=uw_stall_6] run summon soulkeepers:soul_keeper_trader -157.5 47 155.5 0 0 soulkeepers:become_stall_keeper
 execute positioned -157.5 47 155.5 as @e[type=soulkeepers:soul_keeper_trader,r=1.5,tag=!uw_castle_stall,c=1] run tag @s add uw_stall_6
 execute positioned -157.5 47 155.5 as @e[type=soulkeepers:soul_keeper_trader,r=1.5,tag=uw_stall_6] run tag @s add uw_castle_stall

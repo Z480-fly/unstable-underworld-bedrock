@@ -7,8 +7,16 @@
       "is_summonable": true
     },
     "components": {
-      "minecraft:type_family": { "family": ["wither_skull", "projectile"] },
-      "minecraft:collision_box": { "width": 0.5, "height": 0.5 },
+      "minecraft:type_family": {
+        "family": [
+          "wither_skull",
+          "projectile"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.5,
+        "height": 0.5
+      },
       "minecraft:projectile": {
         "on_hit": {
           "impact_damage": {
@@ -25,7 +33,7 @@
             }
           },
           "particle_on_hit": {
-            "particle_type": "wither_smoke",
+            "particle_type": "largesmoke",
             "num_particles": 8
           },
           "sound_on_hit": {
@@ -39,13 +47,19 @@
         "liquid_inertia": 0.6,
         "uncertainty_base": 1.0,
         "anchor": 1,
-        "offset": [0, -0.5, 0],
+        "offset": [
+          0,
+          -0.5,
+          0
+        ],
         "should_bounce": false,
         "reflect_on_hurt": true,
         "hit_sound": "wither.hurt"
       },
       "minecraft:physics": {},
-      "minecraft:pushable": { "is_pushable": false }
+      "minecraft:pushable": {
+        "is_pushable": false
+      }
     }
   }
 }
