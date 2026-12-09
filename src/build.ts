@@ -5,14 +5,14 @@
  *   bun run src/build.ts [--subchunk-version=9] [--no-zip]
  */
 
-import { mkdir, rm, writeFile, stat, readdir, readFile } from "node:fs/promises";
+import { mkdir, rm, writeFile, stat, readdir, readFile, cp } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CONFIG, REALM, CHUNKS_X, CHUNKS_Z } from "./world/config.ts";
 import { buildSceneWorld } from "./world/scene.ts";
 import { renderMapImage } from "./world/icon.ts";
 import { buildLevelDat } from "./bedrock/leveldat.ts";
-import { BedrockWorldDb } from "./bedrock/world-writer.ts";
+import { BedrockWorldDb, CHUNK_TAG, chunkKey } from "./bedrock/world-writer.ts";
 import { serializeSubChunk } from "./bedrock/subchunk.ts";
 import { collectChunkHeights, serializeData3D } from "./bedrock/data3d.ts";
 import {
@@ -23,8 +23,11 @@ import {
   serializeMetaDataDictionary,
 } from "./bedrock/chunk-metadata.ts";
 import { ZipWriter } from "./bedrock/zip.ts";
+import { serializeBlockEntitiesByChunk } from "./bedrock/block-entity.ts";
 import { loadPurgatoryRegion } from "./world/purgatory.ts";
 import { buildMeadow, MEADOW_BIOME_ID, OVERWORLD_SPAWN } from "./world/overworld_gate.ts";
+import { findStarterChestSpot, starterChestFunction, type BlockPos } from "./world/starter_chest.ts";
+import { escapeLayoutModule } from "./world/purgatory_escape_layout.ts";
 import type { World } from "./world/world.ts";
 
 interface BuildOptions {
@@ -74,6 +77,56 @@ function worldPackReferences(kind: "behaviour" | "resource" = "behaviour"): Worl
   const dependencies: Record<string, number[]> = {};
   for (const dep of bp.dependencies ?? []) dependencies[dep.uuid] = dep.version ?? bp.version;
   return [{ pack_id: bp.uuid, version: bp.version, dependencies }];
+}
+
+/**
+ * Behaviour packs that ship *inside* the world, under `behavior_packs/<folder>`.
+ *
+ * Unlike the Soul Keepers packs, these are not imported separately: Bedrock
+ * loads a pack embedded in the world as long as `world_behavior_packs.json`
+ * names it, so they are simply on when the world opens. Source lives in
+ * `world-packs/<source>`.
+ */
+const EMBEDDED_BEHAVIOUR_PACKS: Array<{ source: string; folder: string }> = [
+  // Basic tools for every player on their first spawn.
+  { source: "starter-kit", folder: "underworld_starter_kit" },
+  // Every death sends you to Purgatory; the escape, its mobs and loot.
+  { source: "purgatory-escape", folder: "underworld_purgatory_escape" },
+];
+
+function embeddedPackReference(source: string): WorldPackReference {
+  const raw = readFileSync(join(process.cwd(), "world-packs", source, "manifest.json"), "utf8");
+  const parsed = JSON.parse(raw) as { header: { uuid: string; version: number[] } };
+  return { pack_id: parsed.header.uuid, version: parsed.header.version };
+}
+
+/**
+ * Copy the embedded packs into the world folder and return their references.
+ * The starter kit also gets its generated starter-chest function, placed at
+ * `chest` (see `src/world/starter_chest.ts`).
+ */
+async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<WorldPackReference[]> {
+  const refs: WorldPackReference[] = [];
+  for (const pack of EMBEDDED_BEHAVIOUR_PACKS) {
+    const from = join(process.cwd(), "world-packs", pack.source);
+    const to = join(worldDir, "behavior_packs", pack.folder);
+    await cp(from, to, {
+      recursive: true,
+      filter: (path) => !path.endsWith(".md"),
+    });
+    if (pack.source === "starter-kit") {
+      await writeFile(join(to, "functions", "starter_chest.mcfunction"), starterChestFunction(chest), "utf8");
+    }
+    refs.push(embeddedPackReference(pack.source));
+  }
+  // The escape script reads the wing's places from a generated file, so the
+  // blocks and the script can never disagree about where anything is.
+  await writeFile(
+    join(worldDir, "behavior_packs", "underworld_purgatory_escape", "scripts", "layout.js"),
+    escapeLayoutModule(),
+    "utf8",
+  );
+  return refs;
 }
 
 function parseArgs(argv: string[]): BuildOptions {
@@ -168,7 +221,10 @@ async function main(): Promise<void> {
   // profile is enough and the mobs are simply there. The UUIDs are read from
   // the manifests rather than typed in here, because a duplicated UUID is a
   // dependency that silently does not resolve.
-  const behaviourPacks = worldPackReferences();
+  // The starter chest stands on the floor beside the spawn, in a spot it fits.
+  const chest = findStarterChestSpot(spawn, (x, y, z) => world.get(x, y, z)?.name);
+  log(`starter chest at ${chest.x} ${chest.y} ${chest.z}`);
+  const behaviourPacks = [...worldPackReferences(), ...(await embedBehaviourPacks(worldDir, chest))];
   if (behaviourPacks.length) {
     log(`world references ${behaviourPacks.length} behaviour / ${worldPackReferences("resource").length} resource pack(s)`);
   }
@@ -244,6 +300,14 @@ async function main(): Promise<void> {
   }
   log(`wrote Data3D + chunk metadata for ${data3dCount} chunks`);
 
+  // Chests that ship full (the keeper's caches) need their block entity
+  // written alongside the block, or the game hands the player an empty chest.
+  const blockEntities = serializeBlockEntitiesByChunk(world.chests);
+  for (const { cx, cz, value } of blockEntities.values()) {
+    await db.put(chunkKey(cx, cz, 0, CHUNK_TAG.BlockEntity), value);
+  }
+  log(`wrote ${world.chests.length} filled chest(s) in ${blockEntities.size} chunk(s)`);
+
   // -- Purgatory: transplant the user's region east of nothing, west of the
   // realm, so the world reads OVERWORLD -> UNDERWORLD -> PURGATORY as one
   // continuous place. The Underworld generator is not involved here; the source
@@ -276,6 +340,18 @@ async function main(): Promise<void> {
     `transplanted purgatory: ${purgatoryChunks} chunks, ${purgatorySubChunks} subchunks ` +
       `(cx ${purgatory.minCx}..${purgatory.maxCx}, cz ${purgatory.minCz}..${purgatory.maxCz})`,
   );
+  // The source's own block entities: bed colours, chest contents, sign text.
+  let blockEntityCount = 0;
+  for (const entry of purgatory.blockEntities) {
+    const key = Buffer.alloc(9);
+    key.writeInt32LE(entry.cx, 0);
+    key.writeInt32LE(entry.cz, 4);
+    key.writeUInt8(0x31, 8);
+    await db.put(key, entry.value);
+    blockEntityCount += entry.count;
+  }
+  log(`carried over ${blockEntityCount} purgatory block entities (beds, chests, signs, ...)`);
+  log(`built the purgatory escape wing: ${purgatory.escapePlaced} blocks`);
   log(`lit the purgatory's unlit rooms: ${purgatory.lampsPlaced} ceiling lamps`);
   log(`raised the purgatory office beacon: ${purgatory.beaconCourses} courses of glass`);
 
