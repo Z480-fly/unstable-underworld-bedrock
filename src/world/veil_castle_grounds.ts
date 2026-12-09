@@ -225,22 +225,42 @@ function courtyard(world: World, z1: number, z2: number, doorX: number, doorZ: n
 }
 
 /**
- * Where each Soul Keeper trader stands in the trading hall: one cell per booth,
+ * Where each trader stands in the trading hall: one cell per booth,
  * penned by a fence counter in front and partitions either side, so a trader
  * stays at its stall. The world file cannot hold entities, so these are the
  * coordinates a spawn function summons `soulkeepers:soul_keeper_trader` at.
  */
-export const TRADER_SPOTS: Array<{ x: number; y: number; z: number }> = [];
+export interface TraderSpot {
+  x: number;
+  y: number;
+  z: number;
+  /** Which entity a stall holds: a vanilla villager or a Soul Keeper trader. */
+  kind: "villager" | "soul_keeper";
+  /** For villagers, the profession, matching the workstation in the stall. */
+  profession?: string;
+}
+export const TRADER_SPOTS: TraderSpot[] = [];
 
 /** Workstations, one per booth, so each stall reads as a different trade. */
 const STALL_GOODS: BlockState[] = [P.lectern, P.smithingTable, P.brewingStand, P.cartographyTable, P.loom, P.grindstone];
+/**
+ * The real villager each workstation belongs to. A villager standing next to
+ * its own workstation keeps that job, so the four stalls along the curtain
+ * wall hold vanilla villagers and the two by the hall door hold Soul Keepers.
+ */
+const STALL_PROFESSION: Record<string, string> = {
+  "minecraft:lectern": "librarian",
+  "minecraft:smithing_table": "toolsmith",
+  "minecraft:brewing_stand": "cleric",
+  "minecraft:cartography_table": "cartographer",
+};
 
 /**
  * One booth: two cells wide, trader in one, workstation in the other, a fence
  * counter on the open side, quartz partitions, and a striped awning.
  * `face` is the direction the counter faces (toward the customers).
  */
-function booth(world: World, x: number, z: number, face: 1 | -1, goods: BlockState): void {
+function booth(world: World, x: number, z: number, face: 1 | -1, goods: BlockState, kind: TraderSpot["kind"]): void {
   const top = LEVEL + 4;
   // Partitions either side, three high.
   for (const px of [x - 1, x + 2]) {
@@ -255,6 +275,12 @@ function booth(world: World, x: number, z: number, face: 1 | -1, goods: BlockSta
   world.set(x, LEVEL, z, CARPET);
   world.set(x + 1, LEVEL + 1, z, goods);
   world.set(x + 1, LEVEL, z, WARM_TRIM);
+  // Capped, so the workstation is not a step. A villager on top of a lectern
+  // can jump the fence counter; with no headroom over it, it cannot get up.
+  // Found on the dedicated server: uncapped, every villager was out of its
+  // stall within forty seconds.
+  world.set(x + 1, LEVEL + 2, z, WARM_TRIM);
+  world.set(x + 1, LEVEL + 3, z, WARM_TRIM);
   // Counter: fence, so the trader cannot hop out but can still be reached.
   world.set(x, LEVEL + 1, z + face, P.darkOakFence);
   world.set(x + 1, LEVEL + 1, z + face, P.darkOakFence);
@@ -264,12 +290,15 @@ function booth(world: World, x: number, z: number, face: 1 | -1, goods: BlockSta
     world.set(x + dx, top, z + face, dx % 2 === 0 ? CARPET_EDGE : CARPET);
   }
   world.set(x, LEVEL + 3, z + face, P.hangingSoulLantern);
-  TRADER_SPOTS.push({ x, y: LEVEL + 1, z });
+  TRADER_SPOTS.push(
+    kind === "villager" ? { x, y: LEVEL + 1, z, kind, profession: STALL_PROFESSION[goods.name] } : { x, y: LEVEL + 1, z, kind },
+  );
 }
 
 /**
- * The trading hall: the south courtyard, given over to Soul Keeper stalls.
- * Four booths along the curtain wall facing north, two along the hall wall
+ * The trading hall: the south courtyard, given over to market stalls. Four
+ * booths along the curtain wall facing north hold vanilla villagers, and two
+ * along the hall wall
  * facing south (either side of the door in), and an emerald pedestal in the
  * middle of the floor so the room says what it is for.
  */
@@ -293,13 +322,18 @@ function tradingHall(world: World, z1: number, z2: number, doorX: number, doorZ:
   // South row, against the curtain wall, a barrel of stock behind each trader.
   let g = 0;
   for (const bx of [x1 + 1, x1 + 4, x1 + 7, x1 + 10]) {
-    booth(world, bx, z2 - 1, -1, STALL_GOODS[g++ % STALL_GOODS.length]!);
+    booth(world, bx, z2 - 1, -1, STALL_GOODS[g++ % STALL_GOODS.length]!, "villager");
     world.set(bx, LEVEL + 1, z2, P.barrel);
     world.set(bx + 1, LEVEL + 1, z2, P.chest);
+    // Capped for the same reason as the workstation: a barrel is a step.
+    for (const dx of [0, 1]) {
+      world.set(bx + dx, LEVEL + 2, z2, WARM_TRIM);
+      world.set(bx + dx, LEVEL + 3, z2, WARM_TRIM);
+    }
   }
   // North row, against the hall, either side of the door.
-  booth(world, x1 + 2, z1, 1, STALL_GOODS[g++ % STALL_GOODS.length]!);
-  booth(world, x2 - 1, z1, 1, STALL_GOODS[g++ % STALL_GOODS.length]!);
+  booth(world, x1 + 2, z1, 1, STALL_GOODS[g++ % STALL_GOODS.length]!, "soul_keeper");
+  booth(world, x2 - 1, z1, 1, STALL_GOODS[g++ % STALL_GOODS.length]!, "soul_keeper");
   // The emerald pedestal in the middle, and lamps down the aisle.
   const cx = Math.round((x1 + x2) / 2);
   world.set(cx, LEVEL + 1, aisleZ, PALE_TRIM);

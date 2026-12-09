@@ -27,6 +27,13 @@ describe("the Veil Castle's grounds", () => {
       // Penned: a fence counter on one side of the cell along Z.
       const fences = [name(x, y, z - 1), name(x, y, z + 1)].filter((n) => n === "minecraft:dark_oak_fence");
       expect(fences.length).toBe(1);
+      // Nothing in reach is a step: every neighbour that is not the counter or
+      // open air has a solid block over it, so a villager cannot climb out.
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const n = name(x + dx, y, z + dz);
+        if (n === "minecraft:air" || n === "minecraft:dark_oak_fence") continue;
+        expect(name(x + dx, y + 1, z + dz)).not.toBe("minecraft:air");
+      }
     }
   });
 
