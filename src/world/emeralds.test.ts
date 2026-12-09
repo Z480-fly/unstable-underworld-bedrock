@@ -52,7 +52,8 @@ describe("emeralds", () => {
 
   test("each cache chest is a chest block holding its emeralds", () => {
     const { world } = scene;
-    expect(world.chests.length).toBe(CACHES.length);
+    // Every filled chest is a cache, apart from the Underworld Map's vault.
+    expect(world.chests.filter((c) => !c.items.some((i) => i.mapUuid !== undefined)).length).toBe(CACHES.length);
     for (const cache of scene.emeralds.caches) {
       expect(world.get(cache.chest.x, cache.chest.y, cache.chest.z)?.name).toBe("minecraft:chest");
       const entity = world.chests.find((c) => c.x === cache.chest.x && c.y === cache.chest.y && c.z === cache.chest.z);
