@@ -59,15 +59,12 @@
         ]
       },
       "minecraft:behavior.look_at_player": {
-        "priority": 3,
+        "priority": 7,
         "look_distance": 24,
         "look_time": 2
       },
-      "minecraft:behavior.look_at_target": {
-        "priority": 4
-      },
       "minecraft:behavior.melee_attack": {
-        "priority": 5,
+        "priority": 3,
         "speed_multiplier": 1.15,
         "track_target": true,
         "reach_multiplier": 1.6,
@@ -121,6 +118,9 @@
       },
       "minecraft:attack": {
         "damage": 3
+      },
+      "minecraft:behavior.random_look_around": {
+        "priority": 8
       }
     }
   }

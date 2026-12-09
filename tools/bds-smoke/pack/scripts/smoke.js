@@ -177,22 +177,28 @@ async function mobMoves(p, id, name) {
   const m = spawnNear(p, id, 10, 0);
   const start = { ...m.location };
   const hp0 = health(p).currentValue;
-  let moved = 0, hurt = false, projectiles = 0;
-  for (let t = 0; t < 12; t++) {
+  let moved = 0, hurt = false, projectiles = 0, hits = 0;
+  // Count every hit the mob lands, directly or with a projectile. Arrows miss a
+  // lot on Easy, so shooters get up to 24 s to land one.
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id === p.id && ev.damageSource.damagingEntity?.id === m.id) hits++;
+  });
+  for (let t = 0; t < 24 && !(hurt && t >= 12); t++) {
     await sleep(20);
     if (!m.isValid) break;
     moved = Math.max(moved, Math.hypot(m.location.x - start.x, m.location.z - start.z));
-    if (health(p).currentValue < hp0) hurt = true;
+    if (health(p).currentValue < hp0 || hits > 0) hurt = true;
     projectiles += dim().getEntities({ location: p.location, maxDistance: 20 })
       .filter((e) => e.typeId === "minecraft:arrow" || e.typeId === "soulkeepers:wither_skull").length;
     heal(p);
   }
   let tgt = "none";
   try { tgt = m.isValid ? (m.target?.typeId ?? "none") : "gone"; } catch {}
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
   report(null, `${name} state`, `target=${tgt} dist=${m.isValid ? d(m.location, p.location).toFixed(1) : "-"} hp=${health(p).currentValue}`);
   // A shooter that holds its ground and fires is behaving too.
-  report(moved >= 2 || projectiles > 0, `${name} moves or shoots`, `moved ${moved.toFixed(1)} blocks in 12 s, projectiles ${projectiles}`);
-  report(hurt, `${name} hurts the player`, `projectiles seen ${projectiles}`);
+  report(moved >= 2 || projectiles > 0, `${name} moves or shoots`, `moved ${moved.toFixed(1)} blocks, projectiles ${projectiles}`);
+  report(hurt, `${name} hurts the player`, `${hits} hits, projectiles seen ${projectiles}`);
   if (m.isValid) m.remove();
 }
 

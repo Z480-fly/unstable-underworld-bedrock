@@ -59,19 +59,16 @@
         ]
       },
       "minecraft:behavior.look_at_player": {
-        "priority": 3,
+        "priority": 7,
         "look_distance": 24,
         "look_time": 2
-      },
-      "minecraft:behavior.look_at_target": {
-        "priority": 4
       },
       "minecraft:shooter": {
         "sound": "bow.shoot",
         "def": "minecraft:arrow"
       },
       "minecraft:behavior.ranged_attack": {
-        "priority": 4,
+        "priority": 3,
         "attack_interval_min": 1.5,
         "attack_interval_max": 3.0,
         "attack_radius": 16.0,
@@ -124,6 +121,9 @@
       },
       "minecraft:attack": {
         "damage": 2
+      },
+      "minecraft:behavior.random_look_around": {
+        "priority": 8
       }
     }
   }
