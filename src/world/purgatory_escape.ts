@@ -300,6 +300,17 @@ function buildGate(p: Plan): void {
     p.set(532, FLOOR, z, P.chiseledDeepslate);
     p.set(532, FLOOR + 1, z, P.soulLantern);
   }
+  // Railings down both sides of the outside platform, and the lava strip that
+  // runs along the foot of the east wall paved over for a stretch either side
+  // of the gate, so stepping off the platform the wrong way is never into lava.
+  for (let x = 533; x <= 536; x++) {
+    for (const z of [z1 - 1, z2 + 1]) {
+      for (let y = DECK_TOP - 3; y <= DECK_TOP; y++) p.set(x, y, z, P.polishedDeepslate);
+      p.set(x, FLOOR, z, railEW("tall", x === 536));
+      p.set(x, FLOOR + 1, z, railEW("short", x === 536));
+    }
+  }
+  p.fill({ x1: 518, x2: 535, y1: 26, y2: 27, z1: z1 - 24, z2: z2 + 24 }, P.polishedDeepslate, false);
 }
 
 function buildSwitchboard(p: Plan): void {

@@ -179,11 +179,13 @@ let nextCell = 0;
 
 world.afterEvents.entityDie.subscribe((ev) => {
   const dead = ev.deadEntity;
-  if (dead.typeId === "minecraft:player") {
-    onPlayerDeath(dead);
-    return;
-  }
-  if (dead.hasTag?.(TAG.mob)) onMobDeath(dead);
+  try {
+    if (dead.typeId === "minecraft:player") {
+      onPlayerDeath(dead);
+      return;
+    }
+    if (dead.isValid && dead.hasTag(TAG.mob)) onMobDeath(dead);
+  } catch {}
 });
 
 function onPlayerDeath(player) {

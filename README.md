@@ -257,6 +257,49 @@ where it ends in the same pyramid and lit beacon block as the Underworld masts -
 silently never fires and only one of the two looks wrong. It is the top of the island and the only
 thing on Purgatory visible from the Underworld.
 
+### Purgatory: the prison you have to escape
+
+![Purgatory escape wing](docs/purgatory-escape-preview.png)
+
+**Every death sends you to Purgatory.** You wake in one of four intake cells on
+the east side of the prison hall (world x -424..-394, z -193..245). Press the
+button by the door, then:
+
+1. **Switchboard** (north): pull all three levers - one in the open, one inside an
+   open cell, one up on the balcony - for Soul Key 1.
+2. **Lava Leap** (north): easy jumps from pillar to pillar to the gold block. It
+   looks like lava but you land in water. Soul Key 2.
+3. **Mob Yard** (south): survive two small waves (zombies, then skeletons and a
+   husk). Soul Key 3.
+4. **The Jailer** (Court, south): an evoker with two skeleton guards, for players
+   holding all three keys. No vexes. He drops a Totem of Undying.
+5. Walk out through the **east gate** (on the Purgatory avenue, world z 40). What
+   you dropped when you died was put in your locker under the Evidence Room and
+   is handed back at the gate.
+
+It is pitched so a seven-year-old can finish it: railings everywhere, no lava
+you can reach, a Soul Fountain in the hub that heals, a prison kit (stone sword,
+shield, leather, bread) if you arrive with nothing, and keys are never lost - after
+your first escape, a death is just the walk from the cell to the gate. While a
+prisoner you are in Adventure mode, so nothing can be broken; your old game mode
+comes back at the gate.
+
+Anyone can walk in through the gate to farm the two **mob pits**: the Blaze Pit
+(north: blazes, wither skeletons, magma cubes) and the Raider Pit (south:
+vindicators, pillagers, witches, evokers). The world pack
+`world-packs/purgatory-escape` spawns them itself, so they work with mob spawning
+off, and drops their loot itself when mob loot is off, plus a Purgatory bonus
+(emeralds, gold, the odd diamond). The blocks are planned in
+`src/world/purgatory_escape.ts` and laid over the transplant.
+
+Two transplant bugs were fixed along the way, which is why Purgatory's iron doors
+did not load properly: every block was re-stamped with this project's older
+block-state version (so the game "upgraded" states that were already new), and
+every on/off state (`open_bit`, `upper_block_bit`, ...) was written back as an Int
+instead of a Byte. Blocks now keep their own version and types. The source's
+block entities (bed colours, chest contents, sign text) are now carried over too;
+its command blocks and structure blocks are left out.
+
 ### The wasteland between the set pieces
 
 Two things the references describe as defining the place, and which the map therefore spends the
