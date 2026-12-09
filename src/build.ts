@@ -5,7 +5,7 @@
  *   bun run src/build.ts [--subchunk-version=9] [--no-zip]
  */
 
-import { mkdir, rm, writeFile, stat, readdir, readFile } from "node:fs/promises";
+import { mkdir, rm, writeFile, stat, readdir, readFile, cp } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CONFIG, REALM, CHUNKS_X, CHUNKS_Z } from "./world/config.ts";
@@ -73,6 +73,39 @@ function worldPackReferences(kind: "behaviour" | "resource" = "behaviour"): Worl
   const dependencies: Record<string, number[]> = {};
   for (const dep of bp.dependencies ?? []) dependencies[dep.uuid] = dep.version ?? bp.version;
   return [{ pack_id: bp.uuid, version: bp.version, dependencies }];
+}
+
+/**
+ * Behaviour packs that ship *inside* the world, under `behavior_packs/<folder>`.
+ *
+ * Unlike the Soul Keepers packs, these are not imported separately: Bedrock
+ * loads a pack embedded in the world as long as `world_behavior_packs.json`
+ * names it, so they are simply on when the world opens. Source lives in
+ * `world-packs/<source>`.
+ */
+const EMBEDDED_BEHAVIOUR_PACKS: Array<{ source: string; folder: string }> = [
+  // Basic tools for every player on their first spawn.
+  { source: "starter-kit", folder: "underworld_starter_kit" },
+];
+
+function embeddedPackReference(source: string): WorldPackReference {
+  const raw = readFileSync(join(process.cwd(), "world-packs", source, "manifest.json"), "utf8");
+  const parsed = JSON.parse(raw) as { header: { uuid: string; version: number[] } };
+  return { pack_id: parsed.header.uuid, version: parsed.header.version };
+}
+
+/** Copy the embedded packs into the world folder and return their references. */
+async function embedBehaviourPacks(worldDir: string): Promise<WorldPackReference[]> {
+  const refs: WorldPackReference[] = [];
+  for (const pack of EMBEDDED_BEHAVIOUR_PACKS) {
+    const from = join(process.cwd(), "world-packs", pack.source);
+    await cp(from, join(worldDir, "behavior_packs", pack.folder), {
+      recursive: true,
+      filter: (path) => !path.endsWith(".md"),
+    });
+    refs.push(embeddedPackReference(pack.source));
+  }
+  return refs;
 }
 
 function parseArgs(argv: string[]): BuildOptions {
@@ -161,7 +194,7 @@ async function main(): Promise<void> {
   // profile is enough and the mobs are simply there. The UUIDs are read from
   // the manifests rather than typed in here, because a duplicated UUID is a
   // dependency that silently does not resolve.
-  const behaviourPacks = worldPackReferences();
+  const behaviourPacks = [...worldPackReferences(), ...(await embedBehaviourPacks(worldDir))];
   if (behaviourPacks.length) {
     log(`world references ${behaviourPacks.length} behaviour / ${worldPackReferences("resource").length} resource pack(s)`);
   }

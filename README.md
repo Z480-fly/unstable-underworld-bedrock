@@ -5,7 +5,9 @@ A **procedural reconstruction of the physical Underworld map** (the *Underworld 
 importable **Minecraft Bedrock `.mcworld`** and optimised for iPhone / mobile.
 
 > **Map only.** No simulator, no lobby, no simulator UI, no bots or NPCs, no combat systems,
-> no kits, no extra gameplay mechanics and no addons. Just the world: terrain, elevation,
+> no extra gameplay mechanics and no addons, apart from a small starter kit
+> (basic stone tools, torches and bread on each player's first spawn; see
+> `world-packs/starter-kit/`). Just the world: terrain, elevation,
 > buildings, landmarks, roads and atmosphere.
 >
 > No original map files are redistributed. Everything in `src/` is generated from the public
