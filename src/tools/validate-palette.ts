@@ -47,6 +47,7 @@ export interface PaletteProblem {
  */
 const KNOWN_BEDROCK_STATES = new Set([
   "active",
+  "button_pressed_bit",
   "can_summon",
   "composter_fill_level",
   "covered_bit",
@@ -59,6 +60,7 @@ const KNOWN_BEDROCK_STATES = new Set([
   "growth",
   "hanging",
   "height",
+  "lever_direction",
   "liquid_depth",
   "lit",
   "moisturized_amount",
