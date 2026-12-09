@@ -132,6 +132,7 @@ export const P = {
   spruceStairs: stairs("minecraft:spruce_stairs", 0),
   spruceSlab: slab("minecraft:spruce_slab"),
   bookshelf: bs("minecraft:bookshelf"),
+  emeraldBlock: bs("minecraft:emerald_block"),
   barrel: bs("minecraft:barrel", { facing_direction: 0, open_bit: false }),
   soulLantern: bs("minecraft:soul_lantern", { hanging: false }),
   hangingSoulLantern: bs("minecraft:soul_lantern", { hanging: true }),

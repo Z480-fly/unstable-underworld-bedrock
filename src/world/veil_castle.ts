@@ -563,14 +563,22 @@ function furnishHall(world: World): void {
   // of stone tread.
   for (let z = HALL_Z1 + 5; z <= HALL_Z2 - 5; z += 3) {
     if (Math.abs(z - mid) <= 4) continue;
+    // Each stair only blocks *its own* side of the hall: the north-west flight
+    // is against the west wall and the south-east one against the east wall.
+    // Skipping both bands on both sides left the south-west quarter of the
+    // ground floor with no benches at all.
     const inWestStair = z >= HALL_Z1 + 1 && z <= HALL_Z1 + 10;
     const inEastStair = z >= HALL_Z2 - 10 && z <= HALL_Z2 - 1;
-    if (inWestStair || inEastStair) continue;
     const nearDais = z > mid - 9 && z < mid + 9;
     for (const [x1, x2, backX] of [
       [HALL_X1 + 1, HALL_X1 + 2, HALL_X1 + 1],
       [HALL_X2 - 2, HALL_X2 - 1, HALL_X2 - 1],
     ] as const) {
+      const west = x1 === HALL_X1 + 1;
+      if (west ? inWestStair : inEastStair) continue;
+      // The bench nearest each stair's foot is left out, so the flight can be
+      // walked onto from the nave rather than climbed over a pew.
+      if (west ? z === HALL_Z1 + 11 : z === HALL_Z2 - 11) continue;
       if (nearDais && x1 > HALL_X2 - 5) continue;
       for (let x = x1; x <= x2; x++) world.set(x, LEVEL + 1, z, P.darkOakPlanks);
       world.set(backX, LEVEL + 2, z, P.darkOakFence);

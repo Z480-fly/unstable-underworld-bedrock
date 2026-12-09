@@ -37,17 +37,46 @@ function lamp(world: World, x: number, y: number, z: number): void {
   world.setIfAir(x, y, z, P.seaLantern);
 }
 
+/**
+ * Floor materials a room may be re-laid over. Carpet, trim and anything a
+ * room already laid on purpose (the hall's axis, an eye in the floor) are not
+ * in this list, so painting a floor never erases another build's work.
+ */
+const PLAIN_FLOOR = new Set([
+  "minecraft:smooth_stone",
+  "minecraft:quartz_block",
+  "minecraft:smooth_quartz",
+  "minecraft:smooth_sandstone",
+  "minecraft:sandstone",
+]);
+
+/**
+ * Re-lay one floor cell.
+ *
+ * Every floor-level write in this file used to be a `setIfAir` at y46 - and
+ * y46 *is* the floor, so not one of them ever landed: all the carpets, the
+ * kitchen tiles and the treasury's gold and iron floors were silently thrown
+ * away. This replaces plain paving instead, and only where the cell above is
+ * open, so it can never pave under a wall.
+ */
+function paveFloor(world: World, x: number, y: number, z: number, block: BlockState): void {
+  const cur = world.get(x, y, z);
+  const above = world.get(x, y + 1, z);
+  if (!cur || !PLAIN_FLOOR.has(cur.name)) return;
+  if (above && above.name !== "minecraft:air") return;
+  world.set(x, y, z, block);
+}
+
 function carpetSpot(world: World, x: number, z: number, y: number = LEVEL): void {
-  world.setIfAir(x, y, z, CARPET);
+  paveFloor(world, x, y, z, CARPET);
 }
 
 function table(world: World, x: number, z: number, w: number, d: number, y: number = LEVEL + 1): void {
   for (let dz = 0; dz < d; dz++) {
     for (let dx = 0; dx < w; dx++) {
+      // A one-course top. The old corner legs went one course *below* it,
+      // which is the floor, so they never placed.
       world.setIfAir(x + dx, y, z + dz, P.darkOakPlanks);
-      if ((dx === 0 || dx === w - 1) && (dz === 0 || dz === d - 1)) {
-        world.setIfAir(x + dx, y - 1, z + dz, P.darkOakFence);
-      }
     }
   }
 }
@@ -104,7 +133,7 @@ function placeStall(
     world.setIfAir(gx, y, gz, stall.goods[i]!);
     world.setIfAir(gx, y + 1, gz, P.bookshelf);
   }
-  world.setIfAir(x + dx, floorY, z + dz, CARPET);
+  paveFloor(world, x + dx, floorY, z + dz, CARPET);
   lamp(world, x, y + 3, z);
 }
 
@@ -120,7 +149,7 @@ function tradingAndArchive(world: World): void {
     world.setIfAir(xWall, floorY + 1, z + 1, P.enchantingTable);
     world.setIfAir(xWall, floorY + 2, z, P.bookshelf);
     world.setIfAir(xWall, floorY + 2, z + 1, P.bookshelf);
-    world.setIfAir(xWall + 1, floorY, z, CARPET_EDGE);
+    paveFloor(world, xWall + 1, floorY, z, CARPET_EDGE);
     archiveIdx++;
     if (archiveIdx % 2 === 0) lamp(world, xWall + 2, floorY + 4, z);
   }
@@ -164,7 +193,7 @@ function kitchenV1(world: World): void {
   if (x2 <= x1 + 2) return;
   for (let z = z1; z <= z2; z++) {
     for (let x = x1; x <= x2; x++) {
-      world.setIfAir(x, floorY, z, (x + z) % 2 === 0 ? WARM : P.smoothStone);
+      paveFloor(world, x, floorY, z, (x + z) % 2 === 0 ? WARM : P.smoothStone);
     }
   }
   world.setIfAir(x1 + 1, floorY + 1, z1 + 1, P.smoker);
@@ -188,7 +217,7 @@ function treasuryV1(world: World): void {
   for (let z = z1; z <= z2; z++) {
     for (let x = x1; x <= x2; x++) {
       const edge = x === x1 || x === x2 || z === z1 || z === z2;
-      world.setIfAir(x, floorY, z, edge ? WARM_TRIM : P.goldBlock);
+      paveFloor(world, x, floorY, z, edge ? WARM_TRIM : P.goldBlock);
       if (edge) {
         world.setIfAir(x, floorY + 1, z, P.ironBars);
         world.setIfAir(x, floorY + 2, z, P.ironBars);
@@ -285,7 +314,7 @@ function kitchenComplexV2(world: World): void {
   const z2 = DRUM.z + 18;
   for (let z = z1; z <= z2; z++) {
     for (let x = x1; x <= Math.min(x1 + 6, x2); x++) {
-      world.setIfAir(x, LEVEL, z, (x + z) % 2 === 0 ? WARM : P.smoothStone);
+      paveFloor(world, x, LEVEL, z, (x + z) % 2 === 0 ? WARM : P.smoothStone);
     }
   }
   world.setIfAir(x1 + 1, LEVEL + 1, z1 + 1, P.craftingTable);
@@ -311,7 +340,7 @@ function militaryQuarterV2(world: World): void {
   lamp(world, x1 + 2, LEVEL + 4, z2 - 5);
   for (let dz = -2; dz <= 2; dz++) {
     for (let dx = 0; dx <= 3; dx++) {
-      world.setIfAir(x1 + dx, LEVEL, mid + 6 + dz, CARPET_EDGE);
+      paveFloor(world, x1 + dx, LEVEL, mid + 6 + dz, CARPET_EDGE);
     }
   }
   for (let z = mid - 2; z <= mid + 2; z += 2) {
@@ -345,7 +374,7 @@ function treasuryV2(world: World): void {
   for (let z = z1; z <= z2; z++) {
     for (let x = x1; x <= Math.min(x1 + 5, x2); x++) {
       const edge = x === x1 || x === Math.min(x1 + 5, x2) || z === z1 || z === z2;
-      world.setIfAir(x, LEVEL, z, edge ? WARM_TRIM : P.ironBlock);
+      paveFloor(world, x, LEVEL, z, edge ? WARM_TRIM : P.ironBlock);
       if (edge) world.setIfAir(x, LEVEL + 1, z, P.ironBars);
     }
   }
@@ -431,7 +460,7 @@ function eyeChambersV2(world: World): void {
   const z = HALL_Z1 + 8;
   for (let dz = -2; dz <= 2; dz++) {
     for (let dx = -2; dx <= 0; dx++) {
-      world.setIfAir(cx + dx, LEVEL, z + dz, P.blackGlass);
+      paveFloor(world, cx + dx, LEVEL, z + dz, P.blackGlass);
     }
   }
   world.setIfAir(cx - 1, LEVEL + 1, z, P.seaLantern);

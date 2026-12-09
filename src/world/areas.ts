@@ -30,6 +30,7 @@ import { buildAncientCity, buildWardenArena } from "./ancient_city.ts";
 import { buildSkyCanopy } from "./sky_canopy.ts";
 import { buildVeilCastle } from "./veil_castle.ts";
 import { buildVeilCastleInterior } from "./veil_castle_interior.ts";
+import { buildVeilCastleGrounds } from "./veil_castle_grounds.ts";
 import { buildVeilUndercroft } from "./veil_undercroft.ts";
 import { buildBeacons } from "./beacons.ts";
 
@@ -60,6 +61,9 @@ export function buildAllAreas(world: World): void {
   // Surface interior enrichment (stalls, armory, kitchen…). Blocks only —
   // this exporter cannot write villager entities. See veil_castle_interior.ts.
   buildVeilCastleInterior(world);
+  // The courtyards, the trading hall, the back walk and the forecourt gardens:
+  // the ground level around the rooms. Still above y46, so before the undercroft.
+  buildVeilCastleGrounds(world);
   // The undercroft, straight after the castle it belongs to and well before the
   // canopy. It carves its own hole out of the rock under the plaza, so it has to
   // run after the surface castle has finished building (otherwise it would cut
@@ -103,4 +107,5 @@ export { buildAncientCity, buildWardenArena } from "./ancient_city.ts";
 export { buildSkyCanopy, canopyCoverage, CANOPY_BAND } from "./sky_canopy.ts";
 export { buildVeilCastle, VEIL_COURT } from "./veil_castle.ts";
 export { buildVeilCastleInterior } from "./veil_castle_interior.ts";
+export { buildVeilCastleGrounds, TRADER_SPOTS } from "./veil_castle_grounds.ts";
 export { buildBeacons, beaconMast, BEACON_COLOURS, BEACON_CROWN_Y } from "./beacons.ts";
