@@ -13,6 +13,7 @@
  */
 
 import { AIR, blockKey, stabilize, type BlockState } from "./blocks.ts";
+import type { ChestBlockEntity } from "../bedrock/block-entity.ts";
 import { CHUNKS_X, CHUNKS_Z, GRID_SIZE, WORLD_HEIGHT, WORLD_MIN_X, WORLD_MIN_Z } from "./config.ts";
 
 export const SUB = 16;
@@ -128,6 +129,12 @@ export class World {
   readonly land = new Uint8Array(GRID_SIZE);
   /** 1 = protected from terrain-decay passes (roads, building footprints). */
   readonly protected_ = new Uint8Array(GRID_SIZE);
+  /**
+   * Chests that ship with contents. The chest *block* lives in the voxel
+   * buffer like any other block; this is its block-entity record, which the
+   * builder writes under each chunk's BlockEntity key.
+   */
+  readonly chests: ChestBlockEntity[] = [];
 
   chunk(cx: number, cz: number): ChunkBuffer | undefined {
     if (cx < -(CHUNKS_X >> 1) || cx > CHUNKS_X - 1 - (CHUNKS_X >> 1)) return undefined;
