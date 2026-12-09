@@ -11,6 +11,7 @@
 
 import { buildAllAreas } from "./areas.ts";
 import { decorate } from "./decorate.ts";
+import { buildOverworldBridge } from "./overworld_bridge.ts";
 import { buildPurgatoryApproach } from "./purgatory_approach.ts";
 import { buildLandmarkPaths, buildPurgatoryAvenue, buildRoadNetwork } from "./roads.ts";
 import { carveChasmWalls, generateTerrain, type TerrainStats } from "./terrain.ts";
@@ -61,6 +62,13 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
     avenue
       ? `purgatory avenue: ${avenue.painted} lit glass columns, x ${avenue.from.x}..${avenue.to.x} at z ${avenue.from.z}`
       : "purgatory avenue: NOT BUILT",
+  );
+  // The bridge from the Overworld spawn meadow comes last of all, for the same
+  // reason as the paths: it is the way in, and nothing may land on its deck.
+  const bridge = buildOverworldBridge(world);
+  log(
+    `overworld bridge: ${bridge.samples.length} blocks long, lands on the coast at z ${bridge.samples[bridge.landing]!.z}, ` +
+      `${bridge.columns} columns (${bridge.skippedProtected} protected columns left alone)`,
   );
   return { world, terrain };
 }

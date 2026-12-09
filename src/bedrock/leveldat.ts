@@ -2,11 +2,15 @@
  * level.dat construction.
  *
  * `level.dat` is an 8 byte header (u32 LE storage version = 10, u32 LE payload
- * length) followed by uncompressed little-endian NBT. The world is a *void flat
- * world* (`Generator: 1` + an air-only flat layer) so that everything outside
- * the hand-built realm stays void - which is how the Underworld is described in
- * the source material ("a world within the void", "sometimes these barren
- * wastelands fracture to void").
+ * length) followed by uncompressed little-endian NBT. `Generator: 1` is
+ * Bedrock's *infinite* generator, so the game grows ordinary Overworld terrain
+ * in every chunk the build does not write (the air-only flat layer is only
+ * used by the flat generator). The realm's own chunks are all written, so the
+ * Underworld still floats over its void; the Overworld spawn meadow sits just
+ * south of it with the bridge across (see world/overworld_gate.ts).
+ *
+ * Game rules are normal survival (Survival mode, drops, mobs, day and night):
+ * chosen for regular gameplay at the Overworld spawn, and world-wide.
  *
  * Version stamps (InventoryVersion, MinimumCompatibleClientVersion,
  * NetworkVersion, lastOpenedWithVersion) mirror an iPhone Bedrock 1.26.51
@@ -29,19 +33,19 @@ export interface LevelDatOptions {
 /** Game rules written to level.dat; Bedrock stores each rule as a root Int tag. */
 const GAME_RULES: Record<string, number> = {
   commandblockoutput: 0,
-  dodaylightcycle: 0, // permanently dark: the Underworld has no day
-  doentitydrops: 0,
-  dofiretick: 0, // fewer ticking blocks = smoother on phones
+  dodaylightcycle: 1, // normal days and nights (Joshua chose survival rules, Dec 2026)
+  doentitydrops: 1,
+  dofiretick: 1,
   dolimitedcrafting: 0,
-  domobloot: 0,
-  domobspawning: 0, // "map only": no mobs to fight or lag the device
-  dotiledrops: 0,
-  doweathercycle: 0,
+  domobloot: 1,
+  domobspawning: 1, // regular survival: mobs spawn, at the meadow and in the Underworld
+  dotiledrops: 1, // broken blocks drop items, so survival works
+  doweathercycle: 1,
   drowningdamage: 1,
   falldamage: 1,
   firedamage: 1,
-  keepinventory: 1,
-  mobgriefing: 0,
+  keepinventory: 0,
+  mobgriefing: 1,
   naturalregeneration: 1,
   playerssleepingpercentage: 100,
   pvp: 1,
@@ -51,7 +55,7 @@ const GAME_RULES: Record<string, number> = {
   showdeathmessages: 1,
   showtags: 1,
   spawnradius: 2,
-  tntexplodes: 0,
+  tntexplodes: 1,
 };
 
 type NbtTag = { type: string; value: unknown };
@@ -71,14 +75,14 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
   const entries: Record<string, NbtTag> = {
     StorageVersion: nbt.int(10),
     LevelName: nbt.string(opts.levelName),
-    GameType: nbt.int(1),
+    GameType: nbt.int(0), // Survival: players start at the Overworld meadow
     Generator: nbt.int(1), // infinite / superflat base; flat layers stay air-only
     FlatWorldLayers: nbt.string(flatLayers),
     RandomSeed: nbt.long(BigInt(CONFIG.seed)),
     LevelSeed: nbt.string(opts.seed),
     LastPlayed: nbt.long(BigInt(lastPlayed)),
-    Time: nbt.int(18000), // midnight: dark sky over the wasteland
-    DayCycleStopTime: nbt.int(18000),
+    Time: nbt.int(1000), // morning at the spawn meadow; the day cycle runs from here
+    DayCycleStopTime: nbt.int(-1), // -1 = the cycle is not stopped
     currentTick: nbt.long(0n),
     SpawnX: nbt.int(opts.spawn.x),
     SpawnY: nbt.int(opts.spawn.y),

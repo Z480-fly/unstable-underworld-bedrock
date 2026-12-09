@@ -28,7 +28,10 @@ describe("level.dat", () => {
     expect(value.Generator!.value).toBe(1);
     expect(value.commandsEnabled!.value).toBe(1);
     expect(value.showcoordinates!.value).toBe(0);
-    expect(value.domobspawning!.value).toBe(0);
+    expect(value.domobspawning!.value).toBe(1);
+    expect(value.GameType!.value).toBe(0);
+    expect(value.dotiledrops!.value).toBe(1);
+    expect(value.dodaylightcycle!.value).toBe(1);
     expect(value.FlatWorldLayers!.value).toContain("minecraft:air");
     expect(CONFIG.chunkVersion).toBeGreaterThanOrEqual(40);
   });

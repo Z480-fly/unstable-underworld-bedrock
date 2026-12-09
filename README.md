@@ -28,7 +28,10 @@ The generated world ships with the repository:
    it to the device).
 2. Tap the file in **Files**. iOS hands `.mcworld` to Minecraft, which imports it and shows it in
    the world list as *Underworld Simulator Remastered*.
-3. Open the world. You spawn at **The Breach** — the crater Wemmbu and Boosfer fell into.
+3. Open the world. You spawn in Survival on the **Overworld Gate** — a grassy plains meadow just
+   south of the Underworld. Walk off into the normal Overworld for regular survival, or take the
+   bridge north across the void and straight into the Underworld, where it ends at **The Breach** —
+   the crater Wemmbu and Boosfer fell into.
 
 Manual install (Android / Windows / console paths) works too: the `.mcworld` is an ordinary ZIP,
 so it can also be extracted into `minecraftWorlds/<folder>/` with `level.dat` and `db/` at the root.
@@ -119,8 +122,8 @@ roughly 26 blocks thick and tapers into nothing at its edges. North is `-Z`, eas
   and only ever tinted the empty rim.
 
 Atmosphere is entirely block-built: soul lanterns and soul fire, crying obsidian, sculk, soul
-sand/soil flats, obsidian cairns along the void rim, grave lanterns, and a permanently dark sky
-(`Time 18000`, `dodaylightcycle 0`). Nothing else was added.
+sand/soil flats, obsidian cairns along the void rim, grave lanterns and the glass canopy. The world
+now runs normal survival rules (see *The Overworld Gate* below), so the sky follows the day cycle.
 
 ### The outer ring
 
@@ -213,6 +216,23 @@ straight from screenshots:
   portal frames set *into* its long walls rather than standing loose on a floor, and a great dark-oak
   door in a polished-andesite frame on the axis. Bedrock has no `black_andesite` block, so the frame
   is `polished_andesite`.
+
+### The Overworld Gate (spawn) and the bridge in
+
+New players start outside the Underworld, so they can choose: regular survival, or straight in.
+
+* **The meadow** (`-40, 392`, chunks `cx -7..-1, cz 22..27`) is hand-built Overworld: plains biome,
+  grass and dirt over stone with the usual ores at their usual heights, deepslate and a bedrock floor
+  at y -64, oak and birch trees, flowers and a pond. The spawn plaza in the middle has lamp posts,
+  benches and a crafting table. Everywhere around it the game generates normal terrain, except the
+  north side, where the meadow ends at a cliff over the void.
+* **The bridge** leaves the meadow through a stone arch at the cliff edge (`-40, 352`), crosses the
+  void (stone brick and lanterns, then polished blackstone and soul lanterns after the threshold
+  arch halfway over), lands on the south coast west of the southern range, and runs on as a causeway
+  to The Breach's south edge (`-20, 183`). The deck never steps more than half a block (every half
+  step is a slab), so it is walkable end to end without jumping; `overworld_gate.test.ts` walks it.
+* The world spawn is the plaza. The Underworld's starter kit, if installed, still hands its tools
+  to each new player on first spawn, which is now the meadow.
 
 ### Sky beacons
 
@@ -320,13 +340,13 @@ accident, and `bun run inspect` fails the build if one ever reaches a subchunk p
 
 No simulator logic, no lobby world, no UI or menus, no NPC/bot entities, no combat mechanics, no
 kits, no loot or resource packs, no behavior packs, no commands or functions, no *scripted* portal
-logic, no scoreboards and no mobs (`domobspawning 0`). The portal **blocks** are real (the twenty
+logic and no scoreboards. The portal **blocks** are real (the twenty
 frames of the Portal Lobby, the hidden vault in the Ruined Castle, the grand gate in the Gate Field
 and the four shattered rings of the End Ruin), so they link and teleport exactly as the originals
 do; nothing drives them from a script. Every block in the realm is placed by the
-generator; nothing is left to the game's own world generation (the world is a **void flat world**,
-so ungenerated space is nothing at all — which is what makes the "world within the void" reading
-work).
+generator; the realm's chunks are all written, so it still floats over its own void. Outside them
+the game's own Overworld generator fills in normal terrain (`Generator 1` is the infinite
+generator), which is what the Overworld Gate meadow sits among.
 
 ---
 
@@ -337,9 +357,10 @@ Target: **Bedrock 1.26.51** (confirmed against Mojang's own block list as shippe
 
 * **`.mcworld`** — a ZIP containing `level.dat`, `levelname.txt`, `world_icon.jpeg` and `db/`.
 * **`level.dat`** — 8-byte header (`u32` storage version 10, payload length) + uncompressed
-  little-endian NBT: `Generator 1` with an **air-only flat layer** so everything outside the plate
-  stays void, `Time 18000`, `showcoordinates 0` (canon: coordinates are broken), `domobspawning 0`,
-  `keepinventory 1`, `dodaylightcycle 0`, and a spawn point placed safely at the Breach. The
+  little-endian NBT: `Generator 1` (infinite; the air-only flat layer is unused by it), Survival
+  `GameType 0` with normal survival rules (`dotiledrops 1`, `domobspawning 1`, `dodaylightcycle 1`,
+  `keepinventory 0`), `showcoordinates 0` (canon: coordinates are broken), and the spawn point on
+  the Overworld Gate plaza. The
   version stamps match an iPhone Bedrock 1.26.51 export — `InventoryVersion 1.26.51`,
   `MinimumCompatibleClientVersion [1,26,50,0,0]`, `NetworkVersion 2193`,
   `lastOpenedWithVersion [1,26,51,1,0]` — so importing does not raise an "older world" prompt.
