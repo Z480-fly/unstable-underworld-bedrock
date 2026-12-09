@@ -10,7 +10,9 @@
  */
 
 import { buildAllAreas } from "./areas.ts";
+import { buildCheckpoints, buildMapVault, type PlacedCheckpoint } from "./checkpoints.ts";
 import { decorate } from "./decorate.ts";
+import { UNDERWORLD_MAP_NAME, UNDERWORLD_MAP_UUID } from "./underworld_map.ts";
 import { placeEmeralds, type EmeraldStats } from "./emeralds.ts";
 import { buildOverworldBridge } from "./overworld_bridge.ts";
 import { buildPurgatoryApproach } from "./purgatory_approach.ts";
@@ -22,6 +24,8 @@ export interface Scene {
   world: World;
   terrain: TerrainStats;
   emeralds: EmeraldStats;
+  /** Every checkpoint in map order (see checkpoints.ts). */
+  checkpoints: PlacedCheckpoint[];
 }
 
 /**
@@ -72,6 +76,11 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
       `ore ${emeralds.grottoOre} in grottos + ${emeralds.seamOre} seams + ${emeralds.buriedOre} buried` +
       (emeralds.missing.length ? `; NO SITE for ${emeralds.missing.join(", ")}` : ""),
   );
+  // Checkpoint shrines stand beside each landmark's gate, after everything
+  // that paints the ground there, and protect their pads from the bridge.
+  const checkpoints = buildCheckpoints(world, paths);
+  log(`checkpoints: ${checkpoints.filter((c) => c.shrine).length} shrines (${checkpoints.length} on the map)`);
+  buildMapVault(world, UNDERWORLD_MAP_UUID, UNDERWORLD_MAP_NAME);
   // The bridge from the Overworld spawn meadow comes last of all, for the same
   // reason as the paths: it is the way in, and nothing may land on its deck.
   const bridge = buildOverworldBridge(world);
@@ -79,5 +88,5 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
     `overworld bridge: ${bridge.samples.length} blocks long, lands on the coast at z ${bridge.samples[bridge.landing]!.z}, ` +
       `${bridge.columns} columns (${bridge.skippedProtected} protected columns left alone)`,
   );
-  return { world, terrain, emeralds };
+  return { world, terrain, emeralds, checkpoints };
 }

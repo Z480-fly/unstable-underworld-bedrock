@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CONFIG, REALM, CHUNKS_X, CHUNKS_Z } from "./world/config.ts";
 import { buildSceneWorld } from "./world/scene.ts";
+import { checkpointsModule, type PlacedCheckpoint } from "./world/checkpoints.ts";
+import { mapKey, mapRecord, paintUnderworldMap } from "./world/underworld_map.ts";
 import { renderMapImage } from "./world/icon.ts";
 import { buildLevelDat } from "./bedrock/leveldat.ts";
 import { BedrockWorldDb, CHUNK_TAG, chunkKey } from "./bedrock/world-writer.ts";
@@ -88,6 +90,8 @@ const EMBEDDED_BEHAVIOUR_PACKS: Array<{ source: string; folder: string }> = [
   { source: "starter-kit", folder: "underworld_starter_kit" },
   // Every death sends you to Purgatory; the escape, its mobs and loot.
   { source: "purgatory-escape", folder: "underworld_purgatory_escape" },
+  // The Underworld Map, checkpoint shrines and travel between them.
+  { source: "checkpoints", folder: "underworld_checkpoints" },
 ];
 
 function embeddedPackReference(source: string): WorldPackReference {
@@ -101,7 +105,11 @@ function embeddedPackReference(source: string): WorldPackReference {
  * The starter kit also gets its generated starter-chest function, placed at
  * `chest` (see `src/world/starter_chest.ts`).
  */
-async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<WorldPackReference[]> {
+async function embedBehaviourPacks(
+  worldDir: string,
+  chest: BlockPos,
+  checkpoints: readonly PlacedCheckpoint[],
+): Promise<WorldPackReference[]> {
   const refs: WorldPackReference[] = [];
   for (const pack of EMBEDDED_BEHAVIOUR_PACKS) {
     const from = join(process.cwd(), "world-packs", pack.source);
@@ -120,6 +128,12 @@ async function embedBehaviourPacks(worldDir: string, chest: BlockPos): Promise<W
   await writeFile(
     join(worldDir, "behavior_packs", "underworld_purgatory_escape", "scripts", "layout.js"),
     escapeLayoutModule(),
+    "utf8",
+  );
+  // Same for the checkpoints: the shrines and the script share one plan.
+  await writeFile(
+    join(worldDir, "behavior_packs", "underworld_checkpoints", "scripts", "checkpoints.js"),
+    checkpointsModule(checkpoints),
     "utf8",
   );
   return refs;
@@ -190,7 +204,7 @@ async function main(): Promise<void> {
   await mkdir(distDir, { recursive: true });
   await mkdir(join(process.cwd(), "docs"), { recursive: true });
 
-  const { world } = buildSceneWorld(log);
+  const { world, checkpoints } = buildSceneWorld(log);
 
   log("rendering map image...");
   const icon = renderMapImage(world, 768);
@@ -218,7 +232,7 @@ async function main(): Promise<void> {
   const soulKeepers = await embedSoulKeepers(worldDir);
   const behaviourPacks = [
     ...(soulKeepers.behaviour ? [soulKeepers.behaviour] : []),
-    ...(await embedBehaviourPacks(worldDir, chest)),
+    ...(await embedBehaviourPacks(worldDir, chest, checkpoints)),
   ];
   const resourcePacks = soulKeepers.resource ? [soulKeepers.resource] : [];
   log(`world embeds ${behaviourPacks.length} behaviour / ${resourcePacks.length} resource pack(s)`);
@@ -301,6 +315,11 @@ async function main(): Promise<void> {
     await db.put(chunkKey(cx, cz, 0, CHUNK_TAG.BlockEntity), value);
   }
   log(`wrote ${world.chests.length} filled chest(s) in ${blockEntities.size} chunk(s)`);
+
+  // The Underworld Map: painted, locked, and stored under its own map_<id> key.
+  // Its item waits in the map vault chest (one of the chests above).
+  await db.put(mapKey(), mapRecord(paintUnderworldMap(world, checkpoints)));
+  log(`painted the Underworld Map (${checkpoints.length} checkpoints)`);
 
   // -- Purgatory: transplant the user's region east of nothing, west of the
   // realm, so the world reads OVERWORLD -> UNDERWORLD -> PURGATORY as one
