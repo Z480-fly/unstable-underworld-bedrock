@@ -1,0 +1,273 @@
+// Underworld survival smoke test. Run by tools/bds-smoke/run.ts on a Bedrock
+// Dedicated Server; prints one "[smoke] PASS|FAIL|INFO <name> - <detail>" line per
+// check and "[smoke] DONE" at the end. scripts/config.js is written by run.ts.
+import { world, system, GameMode, ItemStack, Direction } from "@minecraft/server";
+import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+import { CONFIG } from "./config.js";
+
+const sleep = (ticks) => new Promise((r) => system.runTimeout(r, ticks));
+const dim = () => world.getDimension("overworld");
+let failures = 0;
+function report(ok, name, detail = "") {
+  if (ok === null) console.warn(`[smoke] INFO ${name} - ${detail}`);
+  else {
+    if (!ok) failures++;
+    console.warn(`[smoke] ${ok ? "PASS" : "FAIL"} ${name} - ${detail}`);
+  }
+}
+const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const fmt = (p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`;
+const inBox = (l, b) => l.x >= b.x1 && l.x < b.x2 + 1 && l.y >= b.y1 && l.y < b.y2 + 1 && l.z >= b.z1 && l.z < b.z2 + 1;
+const health = (e) => e.getComponent("minecraft:health");
+function heal(p) { const h = health(p); h.setCurrentValue(h.effectiveMax); }
+function clearMobs() {
+  for (const e of dim().getEntities({ location: CONFIG.spawn, maxDistance: 40 })) {
+    if (e.typeId !== "minecraft:player") try { e.remove(); } catch {}
+  }
+}
+function itemsNear(loc, r = 5) {
+  return dim().getEntities({ type: "minecraft:item", location: loc, maxDistance: r })
+    .map((e) => { const s = e.getComponent("minecraft:item")?.itemStack; return s ? `${s.typeId.replace("minecraft:", "")}x${s.amount}` : "?"; });
+}
+function invHas(p, id) {
+  const c = p.getComponent("minecraft:inventory").container;
+  for (let i = 0; i < c.size; i++) if (c.getItem(i)?.typeId === id) return true;
+  return false;
+}
+function invCounts(p) {
+  const c = p.getComponent("minecraft:inventory").container, out = {};
+  for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it) out[it.typeId] = (out[it.typeId] ?? 0) + it.amount; }
+  return out;
+}
+function gained(before, after) {
+  return Object.entries(after).filter(([k, v]) => v > (before[k] ?? 0)).map(([k, v]) => `${k.replace("minecraft:", "")}x${v - (before[k] ?? 0)}`);
+}
+function hold(p, id) {
+  const c = p.getComponent("minecraft:inventory").container;
+  c.setItem(0, new ItemStack(id, id.includes("sword") ? 1 : 16));
+  p.selectedSlotIndex = 0;
+}
+function groundBelow(x, z, fromY) {
+  for (let y = fromY; y > fromY - 12; y--) {
+    const b = dim().getBlock({ x, y, z });
+    if (b && !b.isAir && !b.isLiquid) return y;
+  }
+  return undefined;
+}
+async function guard(name, fn) {
+  if (CONFIG.only && !CONFIG.only.some((o) => name.includes(o))) return;
+  try { await fn(); } catch (e) { report(false, name, `threw ${e}`); }
+}
+
+// --- the checks ---------------------------------------------------------------
+
+async function rules() {
+  const g = world.gameRules;
+  report(g.doMobLoot === true, "rule doMobLoot", String(g.doMobLoot));
+  report(g.doTileDrops === true, "rule doTileDrops", String(g.doTileDrops));
+  report(g.keepInventory === false, "rule keepInventory off", String(g.keepInventory));
+  report(g.doMobSpawning === true, "rule doMobSpawning", String(g.doMobSpawning));
+  report(String(world.getDifficulty()).toLowerCase() !== "peaceful", "difficulty not peaceful", String(world.getDifficulty()));
+}
+
+async function join(p) {
+  await sleep(60);
+  report(p.getGameMode() === GameMode.Survival, "joins in Survival", String(p.getGameMode()));
+  report(d(p.location, CONFIG.spawn) < 6, "joins at the meadow spawn", fmt(p.location));
+  report(!p.hasTag("uw_prisoner"), "first join is not Purgatory", p.getTags().join(","));
+  report(invHas(p, "minecraft:stone_sword"), "starter kit given", "stone sword in inventory");
+}
+
+async function starterChest() {
+  let found;
+  const s = CONFIG.spawn;
+  for (let x = -8; x <= 8 && !found; x++) for (let z = -8; z <= 8 && !found; z++) for (let y = -3; y <= 3; y++) {
+    const b = dim().getBlock({ x: Math.floor(s.x) + x, y: Math.floor(s.y) + y, z: Math.floor(s.z) + z });
+    if (b?.typeId === "minecraft:chest") { found = b; break; }
+  }
+  if (!found) return report(false, "starter chest", "no chest within 8 blocks of spawn");
+  const c = found.getComponent("minecraft:inventory").container;
+  report(c.emptySlotsCount < c.size, "starter chest filled", `${c.size - c.emptySlotsCount} stacks at ${fmt(found.location)}`);
+}
+
+async function cacheChest() {
+  const ch = CONFIG.cacheChest;
+  dim().runCommand(`tickingarea add circle ${ch.x} ${ch.y} ${ch.z} 1 smoke_cache true`);
+  await sleep(100);
+  const b = dim().getBlock(ch);
+  const c = b?.getComponent("minecraft:inventory")?.container;
+  let emeralds = 0;
+  if (c) for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it?.typeId === "minecraft:emerald") emeralds += it.amount; }
+  report(emeralds > 0, "Keeper's Cache chest has emeralds", `${b?.typeId} at ${fmt(ch)}: ${emeralds} emeralds`);
+}
+
+async function breakAndPlace(p) {
+  const x = Math.floor(p.location.x) + 2, z = Math.floor(p.location.z);
+  const y = groundBelow(x, z, Math.floor(p.location.y) + 1);
+  if (y === undefined) return report(false, "break block", "no ground found");
+  const before = dim().getBlock({ x, y, z }).typeId;
+  hold(p, "minecraft:stone_pickaxe");
+  p.lookAtBlock({ x, y, z });
+  p.breakBlock({ x, y, z }, Direction.Up);
+  let after = before;
+  for (let i = 0; i < 40 && after === before; i++) { await sleep(5); after = dim().getBlock({ x, y, z }).typeId; }
+  p.stopBreakingBlock?.();
+  report(after !== before, "break block in Survival", `${before} -> ${after}`);
+  await sleep(10);
+  report(itemsNear({ x, y, z }, 3).length > 0, "broken block drops an item", itemsNear({ x, y, z }, 3).join(","));
+  // place: put dirt back on top of the block below the hole
+  hold(p, "minecraft:dirt");
+  const ok = p.useItemInSlotOnBlock(0, { x, y: y - 1, z }, Direction.Up);
+  await sleep(5);
+  const placed = dim().getBlock({ x, y, z }).typeId;
+  report(placed === "minecraft:dirt", "place block in Survival", `use=${ok}, now ${placed}`);
+}
+
+function spawnNear(p, id, dx, dz) {
+  const x = Math.floor(p.location.x) + dx, z = Math.floor(p.location.z) + dz;
+  const y = groundBelow(x, z, Math.floor(p.location.y) + 4) ?? Math.floor(p.location.y) - 1;
+  return dim().spawnEntity(id, { x: x + 0.5, y: y + 1, z: z + 0.5 });
+}
+
+async function mobMoves(p, id, name) {
+  clearMobs(); heal(p);
+  const m = spawnNear(p, id, 10, 0);
+  const start = { ...m.location };
+  const hp0 = health(p).currentValue;
+  let moved = 0, hurt = false, projectiles = 0;
+  for (let t = 0; t < 12; t++) {
+    await sleep(20);
+    if (!m.isValid) break;
+    moved = Math.max(moved, Math.hypot(m.location.x - start.x, m.location.z - start.z));
+    if (health(p).currentValue < hp0) hurt = true;
+    projectiles += dim().getEntities({ location: p.location, maxDistance: 20 })
+      .filter((e) => e.typeId === "minecraft:arrow" || e.typeId === "soulkeepers:wither_skull").length;
+    heal(p);
+  }
+  let tgt = "none";
+  try { tgt = m.isValid ? (m.target?.typeId ?? "none") : "gone"; } catch {}
+  report(null, `${name} state`, `target=${tgt} dist=${m.isValid ? d(m.location, p.location).toFixed(1) : "-"} hp=${health(p).currentValue}`);
+  // A shooter that holds its ground and fires is behaving too.
+  report(moved >= 2 || projectiles > 0, `${name} moves or shoots`, `moved ${moved.toFixed(1)} blocks in 12 s, projectiles ${projectiles}`);
+  report(hurt, `${name} hurts the player`, `projectiles seen ${projectiles}`);
+  if (m.isValid) m.remove();
+}
+
+async function killAndLoot(p, id, name) {
+  clearMobs(); heal(p);
+  hold(p, "minecraft:stone_sword");
+  const m = spawnNear(p, id, 2, 0);
+  const hp = health(m).effectiveMax;
+  let hits = 0, where = m.location;
+  const inv0 = invCounts(p);
+  p.addEffect("resistance", 20 * 60, { amplifier: 4, showParticles: false });
+  for (; hits < 60 && m.isValid && health(m)?.currentValue > 0; hits++) {
+    where = { ...m.location };
+    p.lookAtEntity(m);
+    if (d(p.location, m.location) > 3) p.teleport({ x: m.location.x - 1.5, y: m.location.y, z: m.location.z });
+    p.attackEntity(m);
+    await sleep(13); // full sword cooldown
+  }
+  const dead = !m.isValid || health(m).currentValue <= 0;
+  report(dead && hits <= 20, `${name} killable with the starter stone sword`, `${hp} hp, ${hits} hits, dead=${dead}`);
+  await sleep(30);
+  const drops = [...itemsNear(where, 8), ...gained(inv0, invCounts(p)).map((g) => `${g}(picked up)`)];
+  if (!drops.length) report(null, `${name} death area`, `${fmt(where)}: ` + dim().getEntities({ location: where, maxDistance: 10 }).map((e) => e.typeId).join(","));
+  const xp = dim().getEntities({ type: "minecraft:xp_orb", location: where, maxDistance: 5 }).length;
+  report(drops.length > 0, `${name} drops loot`, `${drops.join(",") || "nothing"}; xp orbs ${xp}`);
+  for (const e of dim().getEntities({ type: "minecraft:item", location: where, maxDistance: 6 })) e.remove();
+  p.removeEffect("resistance");
+}
+
+async function trader(p) {
+  clearMobs();
+  for (const [id, name] of [["minecraft:wandering_trader", "vanilla wandering trader"], ["soulkeepers:soul_keeper_trader", "Keeper trader"]]) {
+    const t = spawnNear(p, id, 2, 0);
+    await sleep(10);
+    p.lookAtEntity(t);
+    const ok = p.interactWithEntity(t);
+    const tt = t.getComponent("minecraft:trade_table") ?? t.getComponent("minecraft:economy_trade_table");
+    report(id.startsWith("minecraft:") ? null : ok, `${name} accepts a tap`, `interact=${ok}`);
+    await sleep(10);
+    t.remove();
+  }
+  if (CONFIG.posts.length) {
+    // The Keeper trader that the landmark script puts on a trader post.
+    const post = CONFIG.posts.find((q) => q.kind === "t");
+    if (post) report(null, "trader post", `${post.id} at ${post.x} ${post.y} ${post.z}`);
+  }
+}
+
+async function landmarkPost(p) {
+  const post = CONFIG.posts.find((q) => q.kind === "z");
+  dim().runCommand(`tickingarea add circle ${post.x} ${post.y} ${post.z} 2 smoke_post true`);
+  await sleep(80);
+  p.teleport({ x: post.x + 6.5, y: post.y + 1, z: post.z + 0.5 });
+  let guard;
+  for (let i = 0; i < 10 && !guard; i++) {
+    await sleep(20);
+    guard = dim().getEntities({ tags: [`sk_post_${post.id}`] })[0];
+  }
+  report(!!guard, "landmark post fills", guard ? `${guard.typeId} at ${fmt(guard.location)}` : `nothing at ${post.id}`);
+  if (guard) {
+    const start = { ...guard.location };
+    let moved = 0;
+    for (let i = 0; i < 8; i++) { await sleep(20); if (guard.isValid) moved = Math.max(moved, d(guard.location, start)); heal(p); }
+    report(moved >= 1.5, "posted guard comes at the player", `moved ${moved.toFixed(1)}`);
+  }
+  p.teleport(CONFIG.spawn);
+  await sleep(40);
+}
+
+async function purgatory(p) {
+  clearMobs();
+  p.teleport(CONFIG.spawn);
+  await sleep(20);
+  p.kill();
+  await sleep(40);
+  p.respawn();
+  await sleep(100);
+  report(inBox(p.location, CONFIG.wing), "death sends you to Purgatory", fmt(p.location));
+  report(p.getGameMode() === GameMode.Adventure, "Adventure inside Purgatory", String(p.getGameMode()));
+  // Out some other way: the safety net puts them back in Survival.
+  p.teleport(CONFIG.spawn);
+  await sleep(20 * 14);
+  report(p.getGameMode() === GameMode.Survival && !p.hasTag("uw_prisoner"), "leaving Purgatory without the gate restores Survival", `${p.getGameMode()} tags=${p.getTags().join(",")}`);
+  // The real way out: 3 keys and the Jailer, then the gate.
+  p.kill(); await sleep(40); p.respawn(); await sleep(100);
+  for (const t of ["uw_key1", "uw_key2", "uw_key3", "uw_jailer"]) p.addTag(t);
+  const g = CONFIG.gateCheck;
+  p.teleport({ x: (g.x1 + g.x2 + 1) / 2, y: g.y1 + 1, z: (g.z1 + g.z2 + 1) / 2 });
+  await sleep(40);
+  report(!p.hasTag("uw_prisoner") && p.getGameMode() === GameMode.Survival, "escape through the gate", `${fmt(p.location)} ${p.getGameMode()}`);
+  report(d(p.location, CONFIG.outside) < 4, "escape puts you outside", fmt(p.location));
+}
+
+// --- run ---------------------------------------------------------------------
+
+async function run() {
+  const o = dim();
+  const s = CONFIG.spawn;
+  o.runCommand(`tickingarea add circle ${s.x} ${s.y} ${s.z} 4 smoke_spawn true`);
+  const w = CONFIG.wing;
+  o.runCommand(`tickingarea add ${w.x1} 0 ${w.z1} ${w.x2} 0 ${w.z2} smoke_wing true`);
+  await sleep(200);
+  const p = spawnSimulatedPlayer({ dimension: o, x: s.x, y: s.y, z: s.z }, "Smoke", GameMode.Survival);
+  await guard("rules", rules);
+  await guard("join", () => join(p));
+  await guard("starter chest", starterChest);
+  await guard("cache chest", cacheChest);
+  await guard("break and place", () => breakAndPlace(p));
+  await guard("bruiser moves", () => mobMoves(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer moves", () => mobMoves(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze moves", () => mobMoves(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("bruiser loot", () => killAndLoot(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer loot", () => killAndLoot(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze loot", () => killAndLoot(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("trader", () => trader(p));
+  await guard("landmark post", () => landmarkPost(p));
+  await guard("purgatory", () => purgatory(p));
+  console.warn(`[smoke] DONE failures=${failures}`);
+}
+
+world.afterEvents.worldLoad.subscribe(() => system.runTimeout(() => run().catch((e) => console.warn(`[smoke] FAIL runner - ${e}`)), 40));

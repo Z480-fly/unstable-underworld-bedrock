@@ -3,11 +3,37 @@
   "minecraft:client_entity": {
     "description": {
       "identifier": "soulkeepers:ashen_blaze",
-      "materials": { "default": "entity_alphatest" },
-      "textures": { "default": "textures/entity/ashen_blaze" },
-      "//": "This asked for geometry.blaze, which is the vanilla blaze's box model with its own UV layout - and the texture painted for this mob is laid out on the humanoid rig. The two do not match, so the blaze would have worn the right pixels on the wrong shape. A hand-written .geo.json cannot be validated in this repository and a geometry the game rejects means an invisible mob, so this rides the humanoid rig instead; swapping to a bespoke model later is a one-line change here plus a geometry file.",
-      "geometry": { "default": "geometry.humanoid" },
-      "render_controllers": ["controller.render.ashen_blaze"]
+      "materials": {
+        "default": "entity_alphatest",
+        "glow": "warden_bioluminescent_layer"
+      },
+      "textures": {
+        "default": "textures/entity/soulkeepers/blaze",
+        "glow": "textures/entity/soulkeepers/blaze_glow"
+      },
+      "geometry": {
+        "default": "geometry.soulkeepers.blaze"
+      },
+      "animations": {
+        "look_at_target": "animation.soulkeepers.look_at_target",
+        "blaze": "animation.soulkeepers.blaze"
+      },
+      "scripts": {
+        "animate": [
+          "look_at_target",
+          "blaze"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.soulkeepers.base",
+        "controller.render.soulkeepers.glow"
+      ],
+      "spawn_egg": {
+        "base_color": "#1a1a1a",
+        "overlay_color": "#ff7a1a"
+      },
+      "enable_attachables": false,
+      "hide_armor": true
     }
   }
 }

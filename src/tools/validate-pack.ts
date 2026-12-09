@@ -125,6 +125,8 @@ for (const file of jsonFiles) {
 
 // namespace + identifier rules
 for (const id of declared) {
+  // Model ids (`geometry.soulkeepers.bruiser`) use dots, not a namespace colon.
+  if (id.startsWith("geometry.")) continue;
   if (!/^[a-z0-9_.]+:[a-z0-9_./]+$/.test(id)) {
     problems.push(`identifier "${id}" is not a valid Bedrock identifier (lowercase, colon-namespaced)`);
   }
@@ -180,6 +182,8 @@ const VANILLA_MATERIALS = new Set([
   "entity_silk",
   "entity_solid",
   "particles_alpha",
+  // The warden's glow layer: drawn without lighting, used for the Keepers' glow overlays.
+  "warden_bioluminescent_layer",
 ]);
 
 /** Render controller and animation names the pack defines. */
@@ -418,21 +422,9 @@ for (const file of jsonFiles) {
   });
 }
 
-// 10. the textures the generator draws must still match it
-try {
-  const drift = Bun.spawnSync({
-    cmd: ["bun", "run", "src/tools/make-pack-textures.ts", "--check"],
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (drift.exitCode !== 0) {
-    problems.push(
-      `pack textures have drifted from src/tools/make-pack-textures.ts:\n${drift.stderr.toString().trim()}`,
-    );
-  }
-} catch (error) {
-  problems.push(`could not run the texture drift check: ${(error as Error).message}`);
-}
+// 10. The textures are hand-painted art (Soul Keepers 1.0.6 models), not
+// generated, so there is no generator to check them against any more. Steps
+// 3 and 8 still check that every texture an entity or icon names ships.
 
 // manifest cross-check: BP must depend on the RP and vice versa is not required
 for (const [pack, expect, other] of [

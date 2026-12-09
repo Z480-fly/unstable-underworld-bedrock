@@ -3,28 +3,52 @@
   "header": {
     "name": "Soul Keepers",
     "description": "The Soul Keepers: a corrupted wandering trader, enchanted undead archers and bruisers, and ashen blazes that fire wither skulls.",
-    "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a41",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 21, 80]
+    "uuid": "2621a5fe-82dc-4b49-a826-dc6c38561a06",
+    "version": [
+      1,
+      0,
+      8
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      80
+    ]
   },
   "modules": [
     {
       "type": "data",
-      "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a42",
-      "version": [1, 0, 0]
+      "uuid": "c0e06d95-3d1d-4a10-a8f2-7bfa5fbf264c",
+      "version": [
+        1,
+        0,
+        0
+      ]
     },
     {
       "type": "script",
       "language": "javascript",
-      "entry": "scripts/keeper_gear.js",
-      "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a43",
-      "version": [1, 0, 0]
+      "entry": "scripts/spawner.js",
+      "uuid": "8d3f6c2e-5b1a-4e7d-9c0f-2a6b1e4d7f31",
+      "version": [
+        1,
+        0,
+        0
+      ]
     }
   ],
   "dependencies": [
     {
-      "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a50",
-      "version": [1, 0, 0]
+      "uuid": "843774bc-4f47-4201-a14e-1631fbb2edf7",
+      "version": [
+        1,
+        0,
+        8
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.0.0"
     }
   ]
 }

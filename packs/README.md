@@ -4,36 +4,27 @@ Behaviour + resource pack that populates the Underworld with mobs. This is the
 **addon half** of the mob request — the map half is the Sunken City and the
 Warden's Deep Dark, already in the `.mcworld`.
 
-## Install (iPhone / iPad)
+**Version 1.0.8.** Mobs walk, fight and drop loot, traders trade (1.0.8 fixes). The custom models and hand-painted textures from 1.0.6,
+plus Keepers posted at 19 landmarks: Bruisers guard gates, yards and halls,
+Archers stand on towers and walls, Ashen Blazes haunt the Ashen Reaches, the
+Splice and the End Ruin, and Keeper traders keep shop at the Glassworks, the
+Abandoned Village and the Portal Lobby. Each post holds one Keeper; a killed
+one comes back after about 3 minutes (traders after 30 seconds), and one that
+wanders off is sent back when no player is near. The posts are in
+`soul-keepers-bp/scripts/landmarks.js`, which `scripts/spawner.js` imports.
+Random Keepers do not spawn at the meadow, the bridge, the Breach, the castle,
+the Portal Lobby, the Glassworks or the Abandoned Village.
 
-Three files, all built by `bun run check`:
+## Built into the world
 
-| File | What it is |
-| --- | --- |
-| `dist/soul-keepers-rp.mcpack` | Resource pack — textures, items, render controllers |
-| `dist/soul-keepers-bp.mcpack` | Behaviour pack — the mobs, their AI, gear and loot |
-| `dist/Underworld-Simulator-Remastered.mcworld` | The map |
+`bun run build:map` copies both packs into the world, under
+`behavior_packs/soul_keepers_bp` and `resource_packs/soul_keepers_rp`, and names
+them in `world_behavior_packs.json` / `world_resource_packs.json`. Importing
+`dist/Underworld-Simulator-Remastered.mcworld` is all a player has to do: the
+Keepers are on when the world opens, with nothing to import or tick first.
 
-**Order matters: resource pack first, then behaviour pack.** The BP declares a
-dependency on the RP by UUID and will not enable without it, and an import order
-of BP-then-RP looks exactly like the pack being broken.
-
-1. Download `soul-keepers-rp.mcpack`. In Minecraft: **Profile** (or **Global
-   Resources**) → the three-dot menu → **Import Packs from File**. Pick it. It
-   should appear in your pack list.
-2. Download `soul-keepers-bp.mcpack` and import it the same way. Both packs
-   should now be listed, with Soul Keepers showing as active.
-3. Download `Underworld-Simulator-Remastered.mcworld` and import it. The world
-   already names both packs by UUID in `world_behavior_packs.json`, so the mobs
-   are live as soon as it opens — there is nothing to tick in world settings.
-
-If the mobs do not appear, the failure is almost always step 1 or 2: open the
-world's **Settings → Packs** and check that both Soul Keepers entries are
-switched on. A behaviour pack whose resource pack is missing imports cleanly
-and then does nothing.
-
-Rebuild the archives with `bun run build:packs` after editing anything under
-`packs/`.
+`bun run build:packs` still writes `dist/soul-keepers-rp.mcpack` and
+`dist/soul-keepers-bp.mcpack`, for putting the Keepers into other worlds.
 
 ## Testing the mobs
 
@@ -58,23 +49,20 @@ blaze, the trader and a warden. Cheats must be on.
 | `soulkeepers:ashen_blaze` | Fires the `soulkeepers:wither_skull` projectile, which deals impact damage and triggers the wither effect. Full Protection IV netherite. |
 | `soulkeepers:wither_skull` | The projectile. Not spawnable. |
 
-The mob **behaviour, health, AI and loot are in the entity JSON**. The
-**enchantments are applied by `scripts/keeper_gear.js`**, because Bedrock has no
-declarative way to say "equip this, enchanted with that" in an entity file —
-enchantments live on item NBT, and only the Script API can set them at spawn.
-That is the one thing in this pack that is not plain JSON.
+The mob **behaviour, health, AI and loot are in the entity JSON**, and their
+**enchanted gear comes from the equipment loot tables** in
+`loot_tables/equipment/`. The only script is the spawner (`scripts/spawner.js`
+with `scripts/landmarks.js`), which keeps the landmark posts filled.
 
-The **textures are generated**, by `bun run src/tools/make-pack-textures.ts`.
-They are flat-shaded and deliberate rather than good pixel art; the point is
-that the pack loads and the "green infected, dark Soul Keeper cloak" look
-actually exists. To replace one with real art, drop a 64x64 PNG at the same path
-and the validator will tell you it no longer matches the generator.
+The **models and textures are hand-made** (1.0.6): custom geometry
+`geometry.soulkeepers.{bruiser,archer,blaze,trader}` with 128-wide textures in
+`textures/entity/soulkeepers/`, plus `*_glow` overlays drawn with the vanilla
+`warden_bioluminescent_layer` material so the green parts glow in the dark.
 
 ## Known gaps — read before assuming it works
 
-**This has still never been loaded in Minecraft.** There is no client in the
-build environment, so everything below is *verified against the documented
-schema*, not verified in game.
+The 1.0.7 posts were all checked on a Bedrock Dedicated Server. The notes
+below are older and were written before the pack was loaded in a game.
 
 - **The Ashen Blaze's wither skulls need the Custom Projectiles experimental
   toggle.** A custom projectile *entity* is gated behind that toggle, and a pack
@@ -82,11 +70,6 @@ schema*, not verified in game.
   blaze has a melee attack as a fallback for that reason: without the toggle it
   is still a threat, it just does not throw skulls. Turn the toggle on in world
   settings to see it work as intended.
-- **The Ashen Blaze uses the humanoid rig, not a bespoke blaze model.** Its
-  texture is painted on `geometry.humanoid`'s UV layout, and swapping to a
-  custom `.geo.json` would be unverifiable from here — a geometry the game
-  rejects means an invisible mob. Swapping later is a one-line change in
-  `ashen_blaze.ent.json` plus a geometry file.
 - **The trade screen has not been seen opening on a custom entity.** The
   component shape is now the documented one (`table` pointing at a trade table
   file, `interactions` wrapping the interact fields), but whether the UI opens
@@ -149,5 +132,3 @@ the file itself.
   render controllers**, so nothing can be declared and then silently never
   drawn;
 - **every `soulkeepers:` reference resolves to something the pack declares**;
-- **the shipped textures still match the generator**, so a hand-edited PNG is a
-  deliberate act rather than an accident.

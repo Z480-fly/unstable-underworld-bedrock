@@ -2,16 +2,28 @@
   "format_version": 2,
   "header": {
     "name": "Soul Keepers Resources",
-    "description": "Soul Keeper textures, items and names. Enable with the Soul Keepers behaviour pack.",
-    "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a50",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 21, 80]
+    "description": "Soul Keeper models, textures, items and names. Enable with the Soul Keepers behaviour pack.",
+    "uuid": "843774bc-4f47-4201-a14e-1631fbb2edf7",
+    "version": [
+      1,
+      0,
+      8
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      80
+    ]
   },
   "modules": [
     {
       "type": "resources",
-      "uuid": "6b2f4a10-3c7d-4e51-9a8b-1f0d5c7e2a51",
-      "version": [1, 0, 0],
+      "uuid": "2c26851a-113d-4f3d-a5ec-79007bec0511",
+      "version": [
+        1,
+        0,
+        0
+      ],
       "language": "en_US"
     }
   ]

@@ -222,6 +222,9 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
   }
 });
 
+/** When each prisoner was last put in a cell, so the safety net gives the teleport time to land. */
+const jailedAt = new Map();
+
 function sendToPurgatory(player) {
   if (!player.isValid) return;
   player.removeTag(TAG.died);
@@ -233,6 +236,7 @@ function sendToPurgatory(player) {
     // is the way that was built. Creative players are left as they are.
     if (mode === GameMode.Survival) player.setGameMode(GameMode.Adventure);
   }
+  jailedAt.set(player.id, system.currentTick);
   const cell = LAYOUT.cells[nextCell++ % LAYOUT.cells.length];
   player.teleport(cell, { dimension: overworld(), rotation: { x: 0, y: -90 } });
   system.runTimeout(() => {
@@ -269,11 +273,16 @@ function giveKitIfEmpty(player) {
   player.sendMessage("§7[Purgatory] §fThe guards left you a prison kit: a stone sword, a shield and some bread.");
 }
 
+/** Put a prisoner back in the game mode they had before Purgatory. */
+function releaseMode(player) {
+  const prev = player.getDynamicProperty("uw_prev_mode");
+  if (player.getGameMode() === GameMode.Adventure) player.setGameMode(prev && prev !== GameMode.Adventure ? prev : GameMode.Survival);
+}
+
 function escape(player) {
   player.teleport(LAYOUT.outside, { dimension: overworld(), rotation: { x: 0, y: -90 } });
   player.removeTag(TAG.prisoner);
-  const prev = player.getDynamicProperty("uw_prev_mode");
-  if (player.getGameMode() === GameMode.Adventure) player.setGameMode(prev && prev !== GameMode.Adventure ? prev : GameMode.Survival);
+  releaseMode(player);
   const n = returnLocker(player);
   title(player, "§aYou escaped Purgatory!", n ? "§7Your things are back in your inventory." : "§7Follow the road east to the Underworld.");
   world.sendMessage(`§7[Purgatory] §a${player.name} escaped Purgatory!`);
@@ -582,6 +591,16 @@ system.runInterval(() => {
     }
     if (now % 40 === 0) {
       for (const p of playersIn(LAYOUT.wing)) if (p.hasTag(TAG.prisoner)) actionbar(p, progressText(p));
+      // Safety net: a prisoner who got out some other way (creative flight, a
+      // teleport, a crash) must not stay in Adventure mode, where no block can
+      // be broken or placed. Outside the wing they are simply free.
+      for (const p of world.getAllPlayers()) {
+        if (!p.hasTag(TAG.prisoner) || inBox(p.location, LAYOUT.wing)) continue;
+        if (system.currentTick - (jailedAt.get(p.id) ?? -1e9) < 200) continue;
+        releaseMode(p);
+        p.removeTag(TAG.prisoner);
+        p.sendMessage("§7[Purgatory] §fYou're out of Purgatory, so you can break and place blocks again.");
+      }
     }
     if (now % 160 === 0) tickPits(now);
   } catch (e) {
