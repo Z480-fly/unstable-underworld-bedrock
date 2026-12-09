@@ -60,6 +60,8 @@ mkdirSync(join(BDS, "worlds"), { recursive: true });
 cpSync(join(ROOT, "build", "world"), worldDir, { recursive: true });
 const smokePack = join(worldDir, "behavior_packs", "underworld_smoke");
 cpSync(join(import.meta.dir, "pack"), smokePack, { recursive: true });
+// The checkpoint plan the build generated, so the checks know where shrines are.
+cpSync(join(worldDir, "behavior_packs", "underworld_checkpoints", "scripts", "checkpoints.js"), join(smokePack, "scripts", "checkpoints.js"));
 writeFileSync(join(smokePack, "scripts", "config.js"), `export const CONFIG = ${JSON.stringify(config, null, 2)};\n`);
 const bpList = JSON.parse(readFileSync(join(worldDir, "world_behavior_packs.json"), "utf8"));
 const smokeManifest = JSON.parse(readFileSync(join(smokePack, "manifest.json"), "utf8"));

@@ -33,6 +33,11 @@ screens, so **open a trade on a phone once per pack change**. The pack test
 **Landmark posts.** A post fills with its Keeper and the Keeper comes at a
 player.
 
+**Underworld Map and checkpoints.** The map is in the inventory on first
+join; walking up to a shrine marks it found and writes its sign; travel works
+to a found checkpoint and not to an unfound one; the master map is in its vault;
+a lost map comes back at a shrine; no map travel out of Purgatory.
+
 **Purgatory.** Dying sends you to a cell in Adventure mode; leaving without the
 gate puts you back in Survival; 3 keys and the Jailer let you out the gate in
 Survival, outside the wing.
@@ -44,6 +49,7 @@ Survival, outside the wing.
 - The trade screen opens on a Keeper trader and the trades are there.
 - Models and textures look right (the server has no renderer).
 - Sounds, particles, the glow layer.
+- The map picture itself and the checkpoint list screen (tap and hold the map).
 
 ## When you add something
 

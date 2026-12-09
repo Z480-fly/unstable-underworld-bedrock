@@ -4,6 +4,7 @@
 import { world, system, GameMode, ItemStack, Direction } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { CONFIG } from "./config.js";
+import { CHECKPOINTS, MAP_VAULT, MAP_NAME } from "./checkpoints.js";
 
 const sleep = (ticks) => new Promise((r) => system.runTimeout(r, ticks));
 const dim = () => world.getDimension("overworld");
@@ -76,6 +77,48 @@ async function join(p) {
   report(d(p.location, CONFIG.spawn) < 6, "joins at the meadow spawn", fmt(p.location));
   report(!p.hasTag("uw_prisoner"), "first join is not Purgatory", p.getTags().join(","));
   report(invHas(p, "minecraft:stone_sword"), "starter kit given", "stone sword in inventory");
+  report(hasMap(p), "Underworld Map given on join", "filled_map named Underworld Map");
+}
+
+function hasMap(p) {
+  const c = p.getComponent("minecraft:inventory").container;
+  for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it?.typeId === "minecraft:filled_map" && it.nameTag === MAP_NAME) return true; }
+  return false;
+}
+
+async function checkpoints(p) {
+  const br = CHECKPOINTS.find((c) => c.id === "breach");
+  const st = br.stand;
+  dim().runCommand(`tickingarea add ${Math.floor(st.x) - 8} 0 ${Math.floor(st.z) - 8} ${Math.floor(st.x) + 8} 0 ${Math.floor(st.z) + 8} smoke_cp true`);
+  dim().runCommand(`tickingarea add circle ${MAP_VAULT.x} ${MAP_VAULT.y} ${MAP_VAULT.z} 1 smoke_vault true`);
+  await sleep(100);
+  p.teleport({ x: st.x + 3, y: st.y + 1, z: st.z });
+  await sleep(15);
+  p.teleport(st);
+  await sleep(30);
+  report(p.hasTag("uw_cp:breach"), "checkpoint found by walking up", p.getTags().join(","));
+  const sign = dim().getBlock(br.sign);
+  const text = sign?.getComponent("minecraft:sign")?.getText() ?? "";
+  report(text.includes("The Breach"), "checkpoint sign written", `${sign?.typeId}: ${text.replace(/\n/g, " / ")}`);
+  p.teleport(CONFIG.spawn);
+  await sleep(20);
+  p.runCommand(`scriptevent uw:travel ${br.label}`);
+  await sleep(15);
+  report(Math.hypot(p.location.x - st.x, p.location.z - st.z) < 1.5, "travel to a found checkpoint", fmt(p.location));
+  const unfound = CHECKPOINTS.find((c) => c.shrine && !p.hasTag(`uw_cp:${c.id}`));
+  p.runCommand(`scriptevent uw:travel ${unfound.label}`);
+  await sleep(15);
+  report(Math.hypot(p.location.x - st.x, p.location.z - st.z) < 1.5, "no travel to an unfound checkpoint", `${unfound.name}: at ${fmt(p.location)}`);
+  const vault = dim().getBlock(MAP_VAULT)?.getComponent("minecraft:inventory")?.container?.getItem(0);
+  report(vault?.nameTag === MAP_NAME, "map vault holds the master map", `${vault?.typeId} ${vault?.nameTag}`);
+  // Lose the map, walk up to a shrine: a fresh copy comes back.
+  const c = p.getComponent("minecraft:inventory").container;
+  for (let i = 0; i < c.size; i++) if (c.getItem(i)?.typeId === "minecraft:filled_map") c.setItem(i);
+  p.teleport({ x: st.x + 3, y: st.y + 1, z: st.z }); await sleep(15);
+  p.teleport(st); await sleep(40);
+  report(hasMap(p), "lost map replaced at a shrine", hasMap(p) ? "map back" : "no map");
+  p.teleport(CONFIG.spawn);
+  await sleep(20);
 }
 
 async function starterChest() {
@@ -241,6 +284,12 @@ async function purgatory(p) {
   await sleep(40);
   report(!p.hasTag("uw_prisoner") && p.getGameMode() === GameMode.Survival, "escape through the gate", `${fmt(p.location)} ${p.getGameMode()}`);
   report(d(p.location, CONFIG.outside) < 4, "escape puts you outside", fmt(p.location));
+  // No map travel out of Purgatory.
+  p.kill(); await sleep(40); p.respawn(); await sleep(100);
+  const jail = { ...p.location };
+  p.runCommand("scriptevent uw:travel 1");
+  await sleep(15);
+  report(p.hasTag("uw_prisoner") && d(p.location, jail) < 1.5, "no map travel out of Purgatory", fmt(p.location));
 }
 
 // --- run ---------------------------------------------------------------------
@@ -266,6 +315,7 @@ async function run() {
   await guard("blaze loot", () => killAndLoot(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
   await guard("trader", () => trader(p));
   await guard("landmark post", () => landmarkPost(p));
+  await guard("checkpoints", () => checkpoints(p));
   await guard("purgatory", () => purgatory(p));
   console.warn(`[smoke] DONE failures=${failures}`);
 }
