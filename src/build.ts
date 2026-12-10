@@ -273,7 +273,7 @@ async function main(): Promise<void> {
       chunk.cx,
       chunk.cz,
     );
-    await db.putData3D(chunk.cx, chunk.cz, serializeData3D(heights));
+    await db.putData3D(chunk.cx, chunk.cz, serializeData3D(heights, world.chunkBiomes.get(`${chunk.cx},${chunk.cz}`)));
     await db.putMetaDataHash(chunk.cx, chunk.cz, metaDataHash);
     await db.putBlendingData(chunk.cx, chunk.cz, blendingData);
     await db.putActorDigestVersion(chunk.cx, chunk.cz, ACTOR_DIGEST_VERSION);

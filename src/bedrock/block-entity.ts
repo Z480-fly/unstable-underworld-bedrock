@@ -38,6 +38,8 @@ export interface ChestBlockEntity {
   items: ContainerItem[];
   /** Shown as the chest's title when it is opened. */
   customName?: string;
+  /** A vanilla loot table (e.g. loot_tables/chests/ancient_city.json), rolled when first opened. */
+  lootTable?: string;
 }
 
 function tagHeader(w: ByteWriter, type: number, name: string): void {
@@ -96,6 +98,12 @@ export function writeChestBlockEntity(w: ByteWriter, chest: ChestBlockEntity): v
   w.i8(0);
   tagHeader(w, TAG.String, "id");
   w.str("Chest");
+  if (chest.lootTable) {
+    tagHeader(w, TAG.String, "LootTable");
+    w.str(chest.lootTable);
+    tagHeader(w, TAG.Int, "LootTableSeed");
+    w.i32le(0);
+  }
   tagHeader(w, TAG.Byte, "isMovable");
   w.i8(1);
   tagHeader(w, TAG.List, "Items");
