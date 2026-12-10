@@ -613,8 +613,10 @@ async function run() {
   await guard("trade goods", () => tradeGoods(p));
   await guard("landmark post", () => landmarkPost(p));
   await guard("checkpoints", () => checkpoints(p));
-  await guard("farlands", () => farlands(p));
+  // The city runs before the Farlands: the Farlands check fills the
+  // ticking-area budget (10 per dimension) and the city then never loads.
   await guard("ancient city", () => ancientCity(p, CONFIG.city, report));
+  await guard("farlands", () => farlands(p));
   await guard("purgatory", () => purgatory(p));
   console.warn(`[smoke] DONE failures=${failures}`);
 }
