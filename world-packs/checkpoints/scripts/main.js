@@ -141,6 +141,55 @@ function placeSign(cp) {
   } catch {}
 }
 
+// The signpost beside each shrine: which way to go for the Veil Castle and the
+// three nearest other landmarks, as arrows for the person reading it (Joshua
+// could not find the Veil Castle at all). "^" is straight past the sign, "v"
+// is back the way you came, "<" and ">" are your left and right.
+const SHORT = (name) => name.replace(/^The /, "").replace(/ \(.*\)$/, "").replace(/ & .*$/, "").replace("Tomb of the Mage", "Mage's Tomb").replace("Abandoned ", "").replace("Warden's ", "").replace("Glass Cathedral", "Cathedral");
+function arrow(cp, to) {
+  const fx = Math.sign(cp.shrine.x - cp.sign.x); // reader looks from the sign to the shrine
+  const fz = Math.sign(cp.shrine.z - cp.sign.z);
+  const dx = to.x - cp.sign.x;
+  const dz = to.z - cp.sign.z;
+  const ahead = dx * fx + dz * fz;
+  const right = -dx * fz + dz * fx;
+  if (Math.abs(ahead) >= Math.abs(right)) return ahead >= 0 ? "^" : "v";
+  return right >= 0 ? ">" : "<";
+}
+function postLines(cp) {
+  const others = CHECKPOINTS.filter((o) => o.shrine && o.id !== cp.id);
+  const d = (o) => Math.hypot(o.shrine.x - cp.shrine.x, o.shrine.z - cp.shrine.z);
+  const castle = others.find((o) => o.id === "veilCastle");
+  const pick = others.filter((o) => o !== castle).sort((a, b) => d(a) - d(b)).slice(0, castle ? 3 : 4);
+  if (castle) pick.unshift(castle);
+  return pick.map((o) => {
+    const a = arrow(cp, o.shrine);
+    // Short enough to fit a sign line on a phone screen; the map has distances.
+    const label = SHORT(o.name);
+    return a === ">" ? `${label} >` : `${a} ${label}`;
+  });
+}
+function placePost(cp) {
+  const key = "uw_post:" + cp.id;
+  if (!cp.post || world.getDynamicProperty(key)) return;
+  try {
+    const block = overworld().getBlock(cp.post);
+    if (!block) return;
+    if (block.typeId !== "minecraft:air" && block.typeId !== "minecraft:standing_sign") {
+      world.setDynamicProperty(key, true);
+      return;
+    }
+    const out = `${Math.sign(cp.sign.x - cp.shrine.x)},${Math.sign(cp.sign.z - cp.shrine.z)}`;
+    block.setPermutation(
+      BlockPermutation.resolve("minecraft:standing_sign", { ground_sign_direction: SIGN_FACING[out] ?? 0 }),
+    );
+    const sign = block.getComponent("minecraft:sign");
+    sign?.setText(postLines(cp).join("\n"));
+    sign?.setWaxed(true);
+    world.setDynamicProperty(key, true);
+  } catch {}
+}
+
 // ---------------------------------------------------------------- the checkpoint list
 
 function openList(player) {
@@ -215,7 +264,10 @@ system.runInterval(() => {
       const loc = player.location;
       for (const cp of CHECKPOINTS) {
         if (near(loc, cp)) reach(player, cp);
-        if (cp.sign && Math.abs(loc.x - cp.sign.x) < 40 && Math.abs(loc.z - cp.sign.z) < 40) placeSign(cp);
+        if (cp.sign && Math.abs(loc.x - cp.sign.x) < 40 && Math.abs(loc.z - cp.sign.z) < 40) {
+          placeSign(cp);
+          placePost(cp);
+        }
       }
     } catch {}
   }

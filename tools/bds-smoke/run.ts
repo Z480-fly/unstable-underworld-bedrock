@@ -18,6 +18,7 @@ import nbt from "prismarine-nbt";
 import { OVERWORLD_SPAWN } from "../../src/world/overworld_gate.ts";
 import { escapeLayout } from "../../src/world/purgatory_escape.ts";
 import { buildSceneWorld } from "../../src/world/scene.ts";
+import { CITY, cityReport } from "../../src/world/deep_dark_city.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const BDS = process.env.BDS_DIR ?? "/tmp/bds";
@@ -43,6 +44,22 @@ const landmarks = readFileSync(join(ROOT, "packs/soul-keepers-bp/scripts/landmar
 const posts = [...landmarks.matchAll(/\{ id: "([^"]+)", kind: "(\w)", x: (-?\d+), y: (-?\d+), z: (-?\d+) \}/g)].map((m) => ({
   id: m[1], kind: m[2], x: Number(m[3]), y: Number(m[4]), z: Number(m[5]),
 }));
+// The Farlands base: where its gate, hub and pads are (generated config + the pack's layout).
+const farlandsConfig = readFileSync(join(ROOT, "build", "world", "behavior_packs", "orbital_weapons_bp", "scripts", "farlands_config.js"), "utf8");
+const constOf = (name: string) => JSON.parse(farlandsConfig.match(new RegExp(`export const ${name} = ([\\s\\S]*?);\\n`))![1]);
+const fl = await import(join(ROOT, "packs", "orbital-weapons-bp", "scripts", "farlands_layout.js"));
+const flLandmarks = constOf("LANDMARKS") as Array<{ name: string; x: number; y: number; z: number }>;
+const farlands = {
+  steps: 3 + fl.FACILITIES.length,
+  pad: constOf("UNDERWORLD_PAD"),
+  back: constOf("UNDERWORLD_RETURN"),
+  hub: fl.HUB,
+  arrive: fl.HUB_ARRIVE,
+  console: fl.CONSOLE,
+  chest: fl.CHEST,
+  homePad: fl.HOME_PAD,
+  target: flLandmarks.find((l) => l.name === "The Ruins") ?? flLandmarks[0],
+};
 const config = {
   spawn: { x: OVERWORLD_SPAWN.x + 0.5, y: OVERWORLD_SPAWN.y, z: OVERWORLD_SPAWN.z + 0.5 },
   cacheChest: cache ? { x: cache.x, y: cache.y, z: cache.z } : null,
@@ -50,6 +67,8 @@ const config = {
   gateCheck: layout.gateCheck,
   outside: layout.outside,
   posts,
+  farlands,
+  city: { ...cityReport(scene.world), plaza: CITY.plaza },
   only: process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(",") : null,
 };
 

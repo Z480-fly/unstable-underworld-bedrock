@@ -70,3 +70,12 @@ Survival, outside the wing.
 Add a check to `tools/bds-smoke/pack/scripts/smoke.js` for every new thing a
 player is meant to be able to do. Run the check against the old build first and
 watch it fail, so you know it can.
+
+**Farlands base (Orbital Weapons).** The base builds itself within 6 minutes
+of the world opening (deck, sky cannons, all 7 facilities); the Gate Field pad
+is there and sends you to the base; the target computer button and the
+detonator chest are there; falling off the base is caught; ORBITAL TNT and the
+Wither Cannon fired from the base land on an Underworld landmark 50,000 blocks
+away; a strike at the spawn meadow is refused; the pad home returns you to the
+Gate Field. The target computer's menus are screens, so **fire one weapon from
+the computer on a phone once per pack change**.

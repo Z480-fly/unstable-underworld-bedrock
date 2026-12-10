@@ -306,6 +306,18 @@ export const P = {
   loom: bs("minecraft:loom", { direction: 0 }),
   quartz: bs("minecraft:quartz_block"),
   smoothQuartz: bs("minecraft:smooth_quartz"),
+  // Veil palace (veil_palace.ts), Dec 2026 rebuild from Joshua's concept art.
+  quartzBricks: bs("minecraft:quartz_bricks"),
+  calcite: bs("minecraft:calcite"),
+  redNetherBricks: bs("minecraft:red_nether_brick"),
+  quartzSlabTop: bs("minecraft:quartz_slab", { "minecraft:vertical_half": "top" }),
+  quartzSlab: bs("minecraft:quartz_slab", { "minecraft:vertical_half": "bottom" }),
+  purpleCarpet: bs("minecraft:purple_carpet"),
+  yellowCarpet: bs("minecraft:yellow_carpet"),
+  lightBlueCarpet: bs("minecraft:light_blue_carpet"),
+  /** Invisible light (level 14): lights a room without a lamp in sight. */
+  lightBlock: bs("minecraft:light_block_14"),
+  polishedDiorite: bs("minecraft:polished_diorite"),
   chiseledQuartz: bs("minecraft:chiseled_quartz_block"),
   quartzPillar: log("minecraft:quartz_pillar"),
   quartzStairs: stairs("minecraft:quartz_stairs", 0),

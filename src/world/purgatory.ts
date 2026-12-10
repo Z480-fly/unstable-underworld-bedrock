@@ -256,6 +256,10 @@ export function planOfficeBeacon(into: LightingPlan): LightingPlan {
       );
     }
   }
+  // The beam's colour: stained glass stacked ON the beacon (glass beside it does
+  // nothing). Purgatory's own green under its lime: a mix no other beacon uses.
+  into.set(blockKey(x, topY + 1, z), main);
+  into.set(blockKey(x, topY + 2, z), accent);
   return into;
 }
 

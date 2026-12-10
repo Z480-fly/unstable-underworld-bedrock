@@ -1,0 +1,13 @@
+entity.orbital:captive_wither.name=Paralyzed Wither
+item.spawn_egg.entity.orbital:captive_wither.name=Spawn Paralyzed Wither
+entity.orbital:captive_dragon.name=Paralyzed Ender Dragon
+item.spawn_egg.entity.orbital:captive_dragon.name=Spawn Paralyzed Ender Dragon
+entity.orbital:captive_warden.name=Paralyzed Warden
+item.spawn_egg.entity.orbital:captive_warden.name=Spawn Paralyzed Warden
+entity.orbital:captive_elder_guardian.name=Paralyzed Elder Guardian
+item.spawn_egg.entity.orbital:captive_elder_guardian.name=Spawn Paralyzed Elder Guardian
+entity.orbital:captive_blaze.name=Paralyzed Blaze
+item.spawn_egg.entity.orbital:captive_blaze.name=Spawn Paralyzed Blaze
+entity.orbital:captive_ghast.name=Paralyzed Ghast
+item.spawn_egg.entity.orbital:captive_ghast.name=Spawn Paralyzed Ghast
+item.orbital:remote.name=§b§lORBITAL REMOTE
