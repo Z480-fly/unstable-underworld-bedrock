@@ -171,7 +171,8 @@ export const P = {
   spruceSlab: slab("minecraft:spruce_slab"),
   bookshelf: bs("minecraft:bookshelf"),
   emeraldBlock: bs("minecraft:emerald_block"),
-  barrel: bs("minecraft:barrel", { facing_direction: 0, open_bit: false }),
+  // facing_direction 1 = lid up. 0 (down) put every barrel upside down (Joshua, Dec 10).
+  barrel: bs("minecraft:barrel", { facing_direction: 1, open_bit: false }),
   soulLantern: bs("minecraft:soul_lantern", { hanging: false }),
   hangingSoulLantern: bs("minecraft:soul_lantern", { hanging: true }),
   lantern: bs("minecraft:lantern", { hanging: false }),

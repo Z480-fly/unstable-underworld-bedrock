@@ -89,6 +89,12 @@ async function join(p) {
   report(hasMap(p), "Underworld Map given on join", "filled_map named Underworld Map");
 }
 
+function invHasNamed(p, type, name) {
+  const c = p.getComponent("minecraft:inventory").container;
+  for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it?.typeId === type && (it.nameTag ?? "").includes(name)) return true; }
+  return false;
+}
+
 function hasMap(p) {
   const c = p.getComponent("minecraft:inventory").container;
   for (let i = 0; i < c.size; i++) { const it = c.getItem(i); if (it?.typeId === "minecraft:filled_map" && it.nameTag === MAP_NAME) return true; }
@@ -486,27 +492,45 @@ async function landmarkPost(p) {
 
 async function purgatory(p) {
   clearMobs();
+  // Joshua (Dec 10): only deaths INSIDE the Underworld go to Purgatory.
   p.teleport(CONFIG.spawn);
   await sleep(20);
-  p.kill();
+  p.kill(); await sleep(40); p.respawn(); await sleep(100);
+  report(!inBox(p.location, CONFIG.wing) && !p.hasTag("uw_prisoner"), "dying outside the Underworld (spawn meadow) respawns normally", fmt(p.location));
+  report(invHasNamed(p, "minecraft:clock", "Underworld Settings"), "Underworld Settings clock given", "clock in inventory");
+  const uw = CHECKPOINTS.find((c) => c.id === "breach").stand;
+  dim().runCommand(`tickingarea add circle ${Math.floor(uw.x)} ${Math.floor(uw.y)} ${Math.floor(uw.z)} 1 smoke_uw true`);
   await sleep(40);
-  p.respawn();
-  await sleep(100);
-  report(inBox(p.location, CONFIG.wing), "death sends you to Purgatory", fmt(p.location));
+  // Prison switched off in settings: an Underworld death respawns normally too.
+  p.runCommand("scriptevent uw:settings prison off");
+  p.teleport(uw); await sleep(20);
+  p.kill(); await sleep(40); p.respawn(); await sleep(100);
+  report(!inBox(p.location, CONFIG.wing) && !p.hasTag("uw_prisoner"), "settings OFF: Underworld death respawns normally", fmt(p.location));
+  p.runCommand("scriptevent uw:settings prison on");
+  p.teleport(uw); await sleep(20);
+  p.kill(); await sleep(40); p.respawn(); await sleep(100);
+  report(inBox(p.location, CONFIG.wing), "death in the Underworld sends you to Purgatory", fmt(p.location));
+  // Falling into the Lava Leap water is still inside Purgatory ("you're out" bug).
+  const lp = CONFIG.leap;
+  p.teleport({ x: (lp.x1 + lp.x2 + 1) / 2, y: CONFIG.floorY - 1, z: (lp.z1 + lp.z2 + 1) / 2 });
+  await sleep(20 * 12);
+  report(p.hasTag("uw_prisoner") && p.getGameMode() === GameMode.Adventure, "falling in the Lava Leap water does not count as escaping", `${fmt(p.location)} ${p.getGameMode()} inWater=${p.isInWater}`);
   report(p.getGameMode() === GameMode.Adventure, "Adventure inside Purgatory", String(p.getGameMode()));
   // Out some other way: the safety net puts them back in Survival.
   p.teleport(CONFIG.spawn);
   await sleep(20 * 14);
   report(p.getGameMode() === GameMode.Survival && !p.hasTag("uw_prisoner"), "leaving Purgatory without the gate restores Survival", `${p.getGameMode()} tags=${p.getTags().join(",")}`);
-  // The real way out: 3 keys and the Jailer, then the gate.
+  // The real way out: any 2 keys and the Jailer, then the gate.
+  p.teleport(uw); await sleep(20);
   p.kill(); await sleep(40); p.respawn(); await sleep(100);
-  for (const t of ["uw_key1", "uw_key2", "uw_key3", "uw_jailer"]) p.addTag(t);
+  for (const t of ["uw_key1", "uw_key3", "uw_jailer"]) p.addTag(t);
   const g = CONFIG.gateCheck;
   p.teleport({ x: (g.x1 + g.x2 + 1) / 2, y: g.y1 + 1, z: (g.z1 + g.z2 + 1) / 2 });
   await sleep(40);
   report(!p.hasTag("uw_prisoner") && p.getGameMode() === GameMode.Survival, "escape through the gate", `${fmt(p.location)} ${p.getGameMode()}`);
   report(d(p.location, CONFIG.outside) < 4, "escape puts you outside", fmt(p.location));
   // No map travel out of Purgatory.
+  p.teleport(uw); await sleep(20);
   p.kill(); await sleep(40); p.respawn(); await sleep(100);
   const jail = { ...p.location };
   p.runCommand("scriptevent uw:travel 1");

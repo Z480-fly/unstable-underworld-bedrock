@@ -506,7 +506,9 @@ export function escapeLayout() {
   const floorY = wy(FLOOR);
   return {
     floorY,
-    wing: wbox({ x1: WING.x1, x2: WING.x2, z1: WING.z1, z2: WING.z2 }, FLOOR - 1, FLOOR + 40),
+    // Down to the bottom of the Lava Leap water (y27): from FLOOR - 1, falling
+    // in the water counted as leaving the wing ("you're out", Joshua Dec 10).
+    wing: wbox({ x1: WING.x1, x2: WING.x2, z1: WING.z1, z2: WING.z2 }, DECK_TOP - 4, FLOOR + 40),
     cells: Array.from({ length: CELL_COUNT }, (_, k) => ({ x: wx(476) + 0.5, y: floorY, z: wz(cellZ(k) + 2) + 0.5 })),
     hubCentre: { x: wx(WING.cx) + 0.5, y: floorY, z: wz(288) + 0.5 },
     fountain: { x: wx(WING.cx) + 0.5, y: floorY, z: wz(300) + 0.5, radius: 3.5 },

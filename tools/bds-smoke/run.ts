@@ -65,6 +65,8 @@ const config = {
   cacheChest: cache ? { x: cache.x, y: cache.y, z: cache.z } : null,
   wing: layout.wing,
   gateCheck: layout.gateCheck,
+  leap: layout.leap,
+  floorY: layout.floorY,
   outside: layout.outside,
   posts,
   farlands,
