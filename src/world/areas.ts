@@ -26,7 +26,8 @@ import { buildEndRuin } from "./end_ruin.ts";
 import { buildGlassGrove } from "./glass_grove.ts";
 import { buildCathedral } from "./glass_cathedral.ts";
 import { buildSplice } from "./splice.ts";
-import { buildAncientCity, buildWardenArena } from "./ancient_city.ts";
+import { buildAncientCity } from "./ancient_city.ts";
+import { buildDeepDarkCity } from "./deep_dark_city.ts";
 import { buildSkyCanopy } from "./sky_canopy.ts";
 import { buildVeilPalace } from "./veil_palace.ts";
 import { buildVeilUndercroft } from "./veil_undercroft.ts";
@@ -53,7 +54,8 @@ export function buildAllAreas(world: World): void {
   buildGlassGrove(world);
   buildCathedral(world);
   buildSplice(world);
-  buildWardenArena(world);
+  // Dec 10: the Warden area is now a real Ancient City (deep_dark_city.ts).
+  buildDeepDarkCity(world);
   buildAncientCity(world);
   // Dec 2026: the castle is rebuilt from Joshua's concept art as one hub with
   // every room one lit door off it (veil_palace.ts). It replaces the old

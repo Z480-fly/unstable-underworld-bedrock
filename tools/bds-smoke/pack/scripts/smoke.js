@@ -5,6 +5,7 @@ import { world, system, GameMode, ItemStack, Direction } from "@minecraft/server
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { CONFIG } from "./config.js";
 import { CHECKPOINTS, MAP_VAULT, MAP_NAME } from "./checkpoints.js";
+import { ancientCity } from "./ancient_city.js";
 
 const sleep = (ticks) => new Promise((r) => system.runTimeout(r, ticks));
 const dim = () => world.getDimension("overworld");
@@ -412,6 +413,7 @@ async function run() {
   await guard("landmark post", () => landmarkPost(p));
   await guard("checkpoints", () => checkpoints(p));
   await guard("farlands", () => farlands(p));
+  await guard("ancient city", () => ancientCity(p, CONFIG.city, report));
   await guard("purgatory", () => purgatory(p));
   console.warn(`[smoke] DONE failures=${failures}`);
 }

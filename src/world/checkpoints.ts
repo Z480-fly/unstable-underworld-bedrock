@@ -61,7 +61,7 @@ export const CHECKPOINT_DEFS: readonly CheckpointDef[] = [
   { label: "19", id: "portalField", name: "The Gate Field", rgb: [90, 120, 240], landmark: "portalField" },
   { label: "20", id: "glassworks", name: "The Glassworks", rgb: [60, 170, 80], landmark: "glassworks" },
   { label: "21", id: "ancientCity", name: "The Sunken City", rgb: [40, 150, 170], landmark: "ancientCity" },
-  { label: "22", id: "wardenArena", name: "The Warden's Deep Dark", rgb: [30, 60, 70], landmark: "wardenArena" },
+  { label: "22", id: "wardenArena", name: "The Ancient City", rgb: [30, 60, 70], landmark: "wardenArena" },
   { label: "23", id: "endRuin", name: "The End Ruin", rgb: [200, 80, 210], landmark: "endRuin" },
   { label: "P", id: "purgatory", name: "Purgatory Gate", rgb: [200, 40, 40] },
 ];

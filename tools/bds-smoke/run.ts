@@ -18,6 +18,7 @@ import nbt from "prismarine-nbt";
 import { OVERWORLD_SPAWN } from "../../src/world/overworld_gate.ts";
 import { escapeLayout } from "../../src/world/purgatory_escape.ts";
 import { buildSceneWorld } from "../../src/world/scene.ts";
+import { CITY, cityReport } from "../../src/world/deep_dark_city.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const BDS = process.env.BDS_DIR ?? "/tmp/bds";
@@ -67,6 +68,7 @@ const config = {
   outside: layout.outside,
   posts,
   farlands,
+  city: { ...cityReport(scene.world), plaza: CITY.plaza },
   only: process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(",") : null,
 };
 
