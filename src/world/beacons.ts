@@ -19,6 +19,8 @@ import { P, AIR, type BlockState } from "./blocks.ts";
 import { CONFIG } from "./config.ts";
 import { LANDMARKS, type LandmarkId } from "./layout.ts";
 import type { World } from "./world.ts";
+import { PALACE } from "./veil_palace.ts";
+import { LEVEL } from "./veil_castle.ts";
 
 /**
  * Half-widths used by the Purgatory office beacon (tall internal mast).
@@ -91,10 +93,20 @@ export function beaconMast(world: World, id: LandmarkId): BeaconPlacement {
   return measureBeacon(world, id);
 }
 
+/**
+ * Beacons that do not stand on the landmark's centre. The Veil Castle's centre
+ * is its gate, and a beacon there stood in the doorway (Joshua: "walls blocked
+ * off from doors"), so it sits on the gatehouse roof right above the arch.
+ */
+const BEACON_SITES: Partial<Record<LandmarkId, { x: number; z: number; baseY: number }>> = {
+  veilCastle: { x: PALACE.beacon.x, z: PALACE.beacon.z, baseY: LEVEL + 25 },
+};
+
 function measureBeacon(world: World, id: LandmarkId): BeaconPlacement {
-  const { x, z } = LANDMARKS[id].center;
+  const site = BEACON_SITES[id];
+  const { x, z } = site ?? LANDMARKS[id].center;
   const surface = world.surfaceAt(x, z);
-  const baseY = Math.max(surface, 8);
+  const baseY = site?.baseY ?? Math.max(surface, 8);
   const beaconY = baseY + 1;
   return {
     id,

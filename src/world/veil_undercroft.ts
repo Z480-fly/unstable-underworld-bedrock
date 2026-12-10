@@ -51,6 +51,7 @@ import { P, AIR, type BlockState } from "./blocks.ts";
 import { LANDMARKS } from "./layout.ts";
 import { hash2 } from "./noise.ts";
 import type { World } from "./world.ts";
+import { fillUndercroftFloor } from "./undercroft_rooms.ts";
 import { eyeMosaic, VEIL_COURT, LEVEL as CASTLE_LEVEL } from "./veil_castle.ts";
 
 /** The centre line the whole undercroft is laid out on. */
@@ -120,7 +121,9 @@ export const UNDERCROFT = {
    * coordinates: three wide in the nave, north of the carpet axis so the aisle
    * from the gate to the dais is not cut in half by it.
    */
-  entrance: { x: -164, z: 114 },
+  // Moved for the Dec 2026 palace rebuild: the NW corner of the new grand hall
+  // (veil_palace.ts PALACE.undercroft), clear of its columns, galleries and runner.
+  entrance: { x: -169, z: 117 },
   /** The undercroft's own stair between halls, east of centre and clear of the galleries. */
   stairX: -145,
   /** ...starting this far north of the centre line. */
@@ -577,10 +580,9 @@ function hallEntrance(world: World): void {
   // A newel at the head of the flight and one at the foot, marking it from the
   // far end of the hall. Both stand on the paving beside the opening, on the
   // east side: the west side is where the hall's own gallery stair lands.
-  for (const [nx, nz] of [
-    [x + 3, z - 1],
-    [x + 3, z + CASTLE_LEVEL - UNDERCROFT.floors[0]! + 1],
-  ] as const) {
+  // (Only the head newel now: the foot one stood beside the castle's main
+  // runner and read as something in the way.)
+  for (const [nx, nz] of [[x + 3, z - 1]] as const) {
     for (let h = 1; h <= 4; h++) world.set(nx, CASTLE_LEVEL + h, nz, P.darkOakLog);
     world.set(nx, CASTLE_LEVEL + 5, nz, P.seaLantern);
   }
@@ -629,8 +631,15 @@ export function buildVeilUndercroft(world: World): void {
   // The deepest hall's middle is the portal chamber, and it is cut *before* the
   // flights: it clears a 37x37 column twelve blocks tall, and the flight that
   // lands in it is at the edge of that square.
-  const deepest = UNDERCROFT.deepest;
-  portalChamber(world, deepest);
+  // Dec 2026: Joshua did not like the portal chamber and wanted the halls
+  // filled. Each hall is now four themed rooms off its two carpet corridors
+  // (undercroft_rooms.ts). Flights of stairs are kept clear of walls and furniture.
+  const flightClear = (x: number, z: number) =>
+    (x >= UNDERCROFT.entrance.x - 2 && x <= UNDERCROFT.entrance.x + 2 && z >= UNDERCROFT.entrance.z - 1 && z <= UNDERCROFT.entrance.z + 16) ||
+    (x >= UNDERCROFT.stairX - 3 && x <= UNDERCROFT.stairX + 3 && z >= z1 && z <= UNDERCROFT.stairZ + 16);
+  UNDERCROFT.floors.forEach((y, i) => {
+    fillUndercroftFloor(world, i, y, { x1: x1 + 1, x2: x2 - 1, z1: z1 + 1, z2: z2 - 1 }, CX, CZ, y + 6, flightClear);
+  });
 
   // The flights, each one running back the other way in the same shaft, so the
   // bottom step of one is the top step of the next and the descent is one

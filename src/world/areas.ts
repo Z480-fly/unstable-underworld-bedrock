@@ -28,9 +28,7 @@ import { buildCathedral } from "./glass_cathedral.ts";
 import { buildSplice } from "./splice.ts";
 import { buildAncientCity, buildWardenArena } from "./ancient_city.ts";
 import { buildSkyCanopy } from "./sky_canopy.ts";
-import { buildVeilCastle } from "./veil_castle.ts";
-import { buildVeilCastleInterior } from "./veil_castle_interior.ts";
-import { buildVeilCastleGrounds } from "./veil_castle_grounds.ts";
+import { buildVeilPalace } from "./veil_palace.ts";
 import { buildVeilUndercroft } from "./veil_undercroft.ts";
 import { buildBeacons } from "./beacons.ts";
 
@@ -57,13 +55,10 @@ export function buildAllAreas(world: World): void {
   buildSplice(world);
   buildWardenArena(world);
   buildAncientCity(world);
-  buildVeilCastle(world);
-  // Surface interior enrichment (stalls, armory, kitchen…). Blocks only —
-  // this exporter cannot write villager entities. See veil_castle_interior.ts.
-  buildVeilCastleInterior(world);
-  // The courtyards, the trading hall, the back walk and the forecourt gardens:
-  // the ground level around the rooms. Still above y46, so before the undercroft.
-  buildVeilCastleGrounds(world);
+  // Dec 2026: the castle is rebuilt from Joshua's concept art as one hub with
+  // every room one lit door off it (veil_palace.ts). It replaces the old
+  // veil_castle / _interior / _grounds builders, which are no longer called.
+  buildVeilPalace(world);
   // The undercroft, straight after the castle it belongs to and well before the
   // canopy. It carves its own hole out of the rock under the plaza, so it has to
   // run after the surface castle has finished building (otherwise it would cut

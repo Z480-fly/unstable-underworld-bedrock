@@ -74,6 +74,7 @@ const KNOWN_BEDROCK_STATES = new Set([
   "redstone_signal",
   "target",
   "top_slot_bit",
+  "minecraft:vertical_half",
   "update_bit",
   "upper_block_bit",
   "upside_down_bit",
