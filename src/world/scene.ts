@@ -10,6 +10,7 @@
  */
 
 import { buildAllAreas } from "./areas.ts";
+import { restoreBeacons } from "./beacons.ts";
 import { buildCheckpoints, buildMapVault, type PlacedCheckpoint } from "./checkpoints.ts";
 import { decorate } from "./decorate.ts";
 import { UNDERWORLD_MAP_NAME, UNDERWORLD_MAP_UUID } from "./underworld_map.ts";
@@ -88,5 +89,8 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
     `overworld bridge: ${bridge.samples.length} blocks long, lands on the coast at z ${bridge.samples[bridge.landing]!.z}, ` +
       `${bridge.columns} columns (${bridge.skippedProtected} protected columns left alone)`,
   );
+  // Beacons last of all: the footpaths repaint each landmark's centre, which is
+  // where its beacon stands.
+  log(`beacons: ${restoreBeacons(world)} relaid with their colour glass on top`);
   return { world, terrain, emeralds, checkpoints };
 }

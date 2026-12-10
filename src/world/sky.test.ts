@@ -183,12 +183,21 @@ describe("the ground beacons", () => {
     }
   });
 
-  test("NEGATIVE: nothing stands on a beacon, and air is clear above for the beam", () => {
+  test("each beam is tinted by its own glass on top, and nothing else up to the sky", () => {
+    // Joshua (Dec 9): a beacon's colour comes from stained glass placed ON the
+    // beacon. Glass beside it does nothing, and any other pane higher up (the
+    // canopy) mixes into the beam.
     const world = generateWorld();
     const capped: string[] = [];
     for (const id of Object.keys(LANDMARKS) as Array<keyof typeof LANDMARKS>) {
       const mast = beaconMast(world, id);
-      for (let y = mast.beaconY + 1; y < Math.min(mast.beaconY + 30, CONFIG.maxY); y++) {
+      const colours = BEACON_COLOURS[id];
+      const tint = [colours.glass.name, ...(colours.glass2 ? [colours.glass2.name] : [])];
+      tint.forEach((name, i) => {
+        const got = world.get(mast.x, mast.beaconY + 1 + i, mast.z)?.name;
+        if (got !== name) capped.push(`${id} has ${got} at +${1 + i}, want ${name}`);
+      });
+      for (let y = mast.beaconY + 1 + tint.length; y <= CONFIG.maxY; y++) {
         const name = world.get(mast.x, y, mast.z)?.name;
         if (name && name !== AIR.name) {
           capped.push(`${id} is capped at y${y} by ${name}`);
