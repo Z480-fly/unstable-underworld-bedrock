@@ -26,6 +26,8 @@ export const STAGES = [
   { at: 520, name: "DEBUFF BOMBARDMENT" },
 ];
 export const FIRE_TICK = 400;
+const FULL = { stage2: 80, stage3: 200, stage4: 300, fire: FIRE_TICK, descent: 440 };
+const QUICK = { stage2: 2, stage3: 4, stage4: 6, fire: 10, descent: 20 };
 
 /** facility.id -> running Director */
 const active = new Map();
@@ -40,7 +42,11 @@ export function abort(facility, reason) {
 }
 
 export class Director {
-  constructor(facility, target, mode, firer) {
+  constructor(facility, target, mode, firer, quick = false) {
+    /** Fired from the detonator or the target computer: the same show in about a second, no chat. */
+    this.quick = quick;
+    this.T = quick ? QUICK : FULL;
+    this.waited = 0;
     this.f = facility;
     this.dim = dimOf(facility);
     this.target = target;
@@ -87,14 +93,17 @@ export class Director {
   // -- the timeline -----------------------------------------------------------
   step() {
     const t = this.t;
+    const T = this.T;
+    // Land only once the target's chunk has loaded (up to 15 s).
+    if (t === T.descent && !this.targetLoaded() && this.waited++ < 300) return;
     if (t === 0) this.stage1();
-    if (t === 80) this.stage2();
-    if (t === 200) this.stage3();
-    if (t === 300) this.stage4();
-    if (t === FIRE_TICK) this.fire();
-    if (t === 440) this.descent();
+    if (t === T.stage2) this.stage2();
+    if (t === T.stage3) this.stage3();
+    if (t === T.stage4) this.stage4();
+    if (t === T.fire) this.fire();
+    if (t === T.descent) this.descent();
     for (const l of this.loops) if (t % l.period === 0) l.fn(l.n++);
-    this.digits(Math.ceil(Math.max(0, FIRE_TICK - t) / TPS));
+    this.digits(Math.ceil(Math.max(0, T.fire - t) / TPS));
     this.t++;
   }
 
@@ -107,7 +116,16 @@ export class Director {
     }
   }
 
+  targetLoaded() {
+    try {
+      return this.targetDim.getBlock({ x: this.target.x, y: this.target.y, z: this.target.z }) !== undefined;
+    } catch {
+      return false;
+    }
+  }
+
   announce(title, sub) {
+    if (this.quick) return; // the detonator says "FIRING" once; no countdown chatter
     const c = this.W(MARKERS.core.center);
     warnPlayers(this.dim, c, 160, title, sub);
     if (this.firer?.isValid) {
@@ -336,7 +354,7 @@ export class Director {
     this.log("finish");
     this.cleanup();
     this.status([this.m.label, "COMPLETE", "COOLING DOWN"]);
-    world.sendMessage("§4[§cAPOCALYPSE§4]§r Strike complete. Facility standing down.");
+    if (!this.quick) world.sendMessage("§4[§cAPOCALYPSE§4]§r Strike complete. Facility standing down.");
   }
 
   abort(reason = "ABORTED") {

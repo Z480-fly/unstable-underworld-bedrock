@@ -125,7 +125,7 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry: reg }) => {
       placeMachine(player, "apocalypse");
     });
 
-  playerCommand(reg, "orbital:detonator", "Get the DETONATOR fishing rod (cast = designate target, reel in = fire).", giveDetonator);
+  playerCommand(reg, "orbital:detonator", "Get the DETONATOR fishing rod (cast it at a target to fire).", giveDetonator);
   playerCommand(reg, "orbital:remote", "Get the ORBITAL REMOTE: a menu to place and remove every machine.", giveRemote);
   playerCommand(reg, "orbital:remove", "Remove the nearest machine (within 64 blocks).", removeNearest);
 });

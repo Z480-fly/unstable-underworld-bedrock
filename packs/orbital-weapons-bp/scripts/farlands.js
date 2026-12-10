@@ -13,17 +13,19 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { LANDMARKS, UNDERWORLD_PAD, UNDERWORLD_RETURN } from "./farlands_config.js";
 import { CHEST, CONSOLE, DECK, FACILITIES, HOME_PAD, HUB, HUB_ARRIVE, SKY_CANNONS, SKY_Y } from "./farlands_layout.js";
 import { placeBuild, withLoaded } from "./builds/place.js";
+import { BUILDS } from "./builds/catalog.js";
+import { GROUND } from "./builds/ground.js";
 import { getCannons, setCannons } from "./store.js";
 import { WEAPON_DEFS } from "./weapons/defs.js";
 import { launchWeapon, stockSpecimens } from "./weapons/control.js";
 import { STRIKES, fireStrike } from "./strikes.js";
-import { chooseStrike, chooseWeapon, makeDetonator, tryLaunchAt } from "./apocalypse/control.js";
+import { chooseStrike, chooseWeapon, makeDetonator, setFarlandsAim, tryLaunchAt } from "./apocalypse/control.js";
 import { PREFIX, protectedReason } from "./strike.js";
 
 const OW = "minecraft:overworld";
 const ow = () => world.getDimension(OW);
 const PROGRESS = "farlands:progress";
-const STEPS = ["hub", "deck", "sky", ...FACILITIES.map((f) => f.kind), "done"];
+const STEPS = ["hub", "deck", "sky", ...FACILITIES.map((f) => f.kind), "ground", "done"];
 const STARTED = "farlands:started";
 function setStarted() {
   world.setDynamicProperty(STARTED, true);
@@ -82,6 +84,7 @@ export function buildFarlands(log = (m) => console.log("[farlands] " + m)) {
     if (step === "hub") system.runJob(guarded(buildHubFirst(() => next(true)), (e) => next(false, e)));
     else if (step === "deck") system.runJob(guarded(buildDeck(() => next(true)), (e) => next(false, e)));
     else if (step === "sky") system.runJob(guarded(buildSky(() => next(true)), (e) => next(false, e)));
+    else if (step === "ground") system.runJob(guarded(groundAll(() => next(true)), (e) => next(false, e)));
     else placeFacility(FACILITIES.find((f) => f.kind === step), next);
   } catch (e) {
     next(false, String(e));
@@ -155,6 +158,7 @@ function* buildDeck(done) {
   done();
 }
 
+/** A standing sign; `dir` is the way its text faces (0 south, 4 west, 8 north, 12 east). */
 function sign(dim, at, dir, text) {
   dim.getBlock(at)?.setPermutation(B("minecraft:standing_sign", { ground_sign_direction: dir }));
   safe(() => dim.getBlock(at)?.getComponent("minecraft:sign")?.setText(text));
@@ -164,20 +168,20 @@ function buildHub(dim) {
   // Target computer: a crying-obsidian desk with a button on top.
   for (let dx = -1; dx <= 1; dx++) dim.setBlockType({ x: CONSOLE.x + dx, y: CONSOLE.y, z: CONSOLE.z }, "minecraft:crying_obsidian");
   dim.getBlock({ x: CONSOLE.x, y: CONSOLE.y + 1, z: CONSOLE.z })?.setPermutation(B("minecraft:polished_blackstone_button", { facing_direction: 1 }));
-  sign(dim, { x: CONSOLE.x - 1, y: CONSOLE.y + 1, z: CONSOLE.z }, 8, "§lTARGET\nCOMPUTER\n§rPress the\nbutton");
+  sign(dim, { x: CONSOLE.x - 1, y: CONSOLE.y + 1, z: CONSOLE.z }, 0, "§lTARGET\nCOMPUTER\n§rPress the\nbutton");
   // Detonators for everyone.
   dim.setBlockType(CHEST, "minecraft:chest");
   const inv = safe(() => dim.getBlock(CHEST)?.getComponent("minecraft:inventory")?.container);
   if (inv) for (let i = 0; i < 6; i++) safe(() => inv.setItem(i, makeDetonator()));
-  sign(dim, { x: CHEST.x, y: CHEST.y + 1, z: CHEST.z }, 8, "§lDETONATORS\n§rCast at a target,\nreel in to fire");
+  sign(dim, { x: CHEST.x, y: CHEST.y + 1, z: CHEST.z }, 0, "§lDETONATORS\n§rCast one at a\ntarget to fire");
   // The pad home.
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) dim.setBlockType({ x: HOME_PAD.x + dx, y: HOME_PAD.y, z: HOME_PAD.z + dz }, "minecraft:crying_obsidian");
   for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
     for (let h = 1; h <= 3; h++) dim.setBlockType({ x: HOME_PAD.x + dx, y: HOME_PAD.y + h, z: HOME_PAD.z + dz }, "minecraft:obsidian");
     dim.setBlockType({ x: HOME_PAD.x + dx, y: HOME_PAD.y + 4, z: HOME_PAD.z + dz }, "minecraft:soul_lantern");
   }
-  sign(dim, { x: HOME_PAD.x, y: HOME_PAD.y + 1, z: HOME_PAD.z - 3 }, 0, "§lBACK TO THE\nUNDERWORLD\n§rStand on the\npad");
-  sign(dim, { x: HUB_ARRIVE.x - 0.5 + 2, y: HUB.y, z: HUB_ARRIVE.z - 0.5 }, 8, "§lTHE FARLANDS\n§rOrbital launch\nbase");
+  sign(dim, { x: HOME_PAD.x, y: HOME_PAD.y + 1, z: HOME_PAD.z - 3 }, 8, "§lBACK TO THE\nUNDERWORLD\n§rStand on the\npad");
+  sign(dim, { x: HUB_ARRIVE.x - 0.5 + 2, y: HUB.y, z: HUB_ARRIVE.z - 0.5 }, 4, "§lTHE FARLANDS\n§rOrbital launch\nbase");
 }
 
 // -- sky cannons ----------------------------------------------------------------------
@@ -244,8 +248,100 @@ function placeFacility(f, next) {
   }, ({ corner, dimension }) => {
     const placed = getCannons().find((c) => c.kind === f.kind && c.dim === dimension.id && c.box.min.x === corner.x && c.box.min.z === corner.z);
     if (placed && WEAPON_DEFS[f.kind]) safe(() => stockSpecimens(placed));
-    finish(true);
+    if (!placed) return finish(true);
+    // The facility was made for real terrain: give it its ground before calling it done.
+    system.runJob(guarded(groundThen(placed, () => finish(true)), (e) => finish(true, "ground: " + e)));
   });
+}
+
+// -- ground under the facilities ---------------------------------------------------------
+
+/**
+ * The facilities were built to sit in real terrain: below ground they use
+ * structure void for dirt, so out here the entrance tunnel had no side walls
+ * and the entrance hut floated on its own past the cannon. GROUND (generated
+ * from the structures) lists the cells that need to be solid: a floor across
+ * the whole footprint at deck height, joined to the deck, and walls around
+ * every underground room and tunnel. Then lights lead from the deck to the
+ * entrance, with a sign where the facility meets the deck.
+ */
+const GROUND_DONE = "farlands:ground:";
+const FLOOR = "minecraft:polished_blackstone";
+const WALL = "minecraft:blackstone";
+/** Where each facility's entrance hut is, in its own coordinates, and the path of lights to it. */
+const PATHS = {
+  weapon: [[56, 110], [34, 100], [34, 0], [56, 0]], // round the cannon to the hut's door on its far side
+  apocalypse: [[80, 0], [80, 2]],
+};
+
+function groundKey(c) {
+  return GROUND_DONE + c.kind + "@" + c.box.min.x + "," + c.box.min.z;
+}
+
+function* groundThen(c, done) {
+  yield* groundFacility(c);
+  done();
+}
+
+function* groundFacility(c) {
+  const runs = GROUND[c.kind];
+  const build = BUILDS[c.kind];
+  if (!runs || !build || world.getDynamicProperty(groundKey(c)) === true) return;
+  const dim = ow();
+  const o = c.box.min;
+  const floorY = -build.baseY - 1;
+  const floorCells = new Set();
+  for (let sx = 0; sx < build.size.x; sx += 48) {
+    const box = { min: { x: o.x + sx, y: o.y, z: o.z }, max: { x: o.x + Math.min(build.size.x, sx + 48) - 1, y: o.y + floorY, z: o.z + build.size.z - 1 } };
+    yield* withLoaded(dim, box, function* () {
+      let n = 0;
+      for (let i = 0; i < runs.length; i += 4) {
+        const [x, y, z, len] = [runs[i], runs[i + 1], runs[i + 2], runs[i + 3]];
+        if (x < sx || x >= sx + 48) continue;
+        if (y === floorY) for (let k = 0; k < len; k++) floorCells.add(x + "," + (z + k));
+        const a = { x: o.x + x, y: o.y + y, z: o.z + z };
+        dim.fillBlocks(new BlockVolume(a, { x: a.x, y: a.y, z: a.z + len - 1 }), y === floorY ? FLOOR : WALL);
+        if (++n % 64 === 0) yield;
+      }
+    });
+    yield;
+  }
+  // Lights to the entrance, set into the new floor only.
+  const path = PATHS[c.kind === "apocalypse" ? "apocalypse" : "weapon"];
+  const lights = [];
+  for (let i = 1; i < path.length; i++) {
+    const [x0, z0] = path[i - 1];
+    const [x1, z1] = path[i];
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
+    for (let k = 0; k <= steps; k += 4) lights.push([x0 + Math.round(((x1 - x0) * k) / steps), z0 + Math.round(((z1 - z0) * k) / steps)]);
+  }
+  const north = c.box.max.z < HUB.z;
+  const lightBox = { min: { x: o.x, y: o.y + floorY, z: o.z }, max: { x: c.box.max.x, y: o.y + floorY + 2, z: c.box.max.z } };
+  for (let sx = 0; sx < build.size.x; sx += 48) {
+    const box = { min: { ...lightBox.min, x: o.x + sx }, max: { ...lightBox.max, x: o.x + Math.min(build.size.x, sx + 48) - 1 } };
+    yield* withLoaded(dim, box, () => {
+      for (const [x, z] of lights) {
+        if (x < sx || x >= sx + 48 || !floorCells.has(x + "," + z)) continue;
+        safe(() => dim.setBlockType({ x: o.x + x, y: o.y + floorY, z: o.z + z }, "minecraft:sea_lantern"));
+      }
+    });
+    yield;
+  }
+  // A sign on the deck where the facility meets it.
+  const signAt = { x: Math.floor((c.box.min.x + c.box.max.x + 1) / 2), y: DECK.y + 1, z: north ? DECK.minZ + 2 : DECK.maxZ - 2 };
+  yield* withLoaded(dim, { min: { ...signAt, y: DECK.y }, max: { ...signAt, y: DECK.y + 2 } }, () => {
+    sign(dim, signAt, north ? 0 : 8, north ? "§lENTRANCE\n§rFar side of the\ncannon. Follow\nthe lights" : "§lENTRANCE\n§rThe hut just\npast the deck");
+  });
+  world.setDynamicProperty(groundKey(c), true);
+}
+
+/** Ground for every facility already at the base (worlds built before this existed). */
+function* groundAll(done) {
+  for (const c of getCannons()) {
+    if (c.dim !== OW || !c.box || c.box.min.x < HUB.x - 1000) continue;
+    yield* groundFacility(c);
+  }
+  done();
 }
 
 // -- the pads -------------------------------------------------------------------------
@@ -271,10 +367,28 @@ export function sendToFarlands(player) {
   player.teleport(HUB_ARRIVE, { dimension: ow(), facingLocation: { x: CONSOLE.x + 0.5, y: CONSOLE.y + 1, z: CONSOLE.z + 0.5 } });
   safe(() => player.addEffect("minecraft:resistance", 100, { amplifier: 4, showParticles: false }));
   safe(() => player.onScreenDisplay.setTitle("§5§lTHE FARLANDS", { subtitle: "§7orbital launch base", fadeInDuration: 5, stayDuration: 50, fadeOutDuration: 10 }));
-  if (!farlandsDone()) player.sendMessage(PREFIX + `§7Some cannons are still being built (${farlandsProgress()}/${STEPS.length - 1}). They appear as they finish.`);
-  player.sendMessage(PREFIX + "§dPress the §lTARGET COMPUTER§r§d button to fire any cannon anywhere. Detonators are in the chest.");
+  // Said once per visit to the base, not every time the pad fires.
+  if (!welcomed.has(player.id)) {
+    welcomed.add(player.id);
+    player.sendMessage(PREFIX + "§dPress the §lTARGET COMPUTER§r§d button (or cast a detonator here) to fire any cannon anywhere.");
+  }
   return true;
 }
+
+/** Players who have had the Farlands hint this session. */
+const welcomed = new Set();
+
+/** In the Farlands (anywhere near the base). */
+function atBase(p) {
+  return safe(() => p.dimension.id) === OW && p.location.x > HUB.x - 1000;
+}
+
+// A detonator cast at the base opens the TARGET COMPUTER: everything in sight here is the base itself.
+setFarlandsAim((player) => {
+  if (!atBase(player)) return false;
+  openComputer(player).catch((e) => console.warn("[farlands] computer: " + e));
+  return true;
+});
 
 function sendHome(player) {
   const back = UNDERWORLD_RETURN ?? world.getDefaultSpawnLocation();
@@ -285,6 +399,17 @@ system.runInterval(() => {
   const now = system.currentTick;
   for (const p of safe(() => world.getPlayers()) ?? []) {
     if (safe(() => p.dimension.id) !== OW) continue;
+    if (!farlandsDone() && atBase(p) && ((now / 5) | 0) % 8 === 0) {
+      safe(() => p.onScreenDisplay.setActionBar(`§7Building the base... ${farlandsProgress()}/${STEPS.length - 1}§8 (cannons appear as they finish)`));
+    }
+    // Start building as soon as someone walks up to the gate, for a head start.
+    if (UNDERWORLD_PAD && !farlandsReady() && !building && world.getDynamicProperty(STARTED) !== true) {
+      const l = p.location;
+      if (Math.abs(l.x - UNDERWORLD_PAD.x) < 20 && Math.abs(l.z - UNDERWORLD_PAD.z) < 20 && Math.abs(l.y - UNDERWORLD_PAD.y) < 8) {
+        setStarted();
+        buildFarlands();
+      }
+    }
     if ((padCooldown.get(p.id) ?? 0) > now) continue;
     if (onPad(p, UNDERWORLD_PAD)) {
       padCooldown.set(p.id, now + (farlandsReady() ? 60 : 40));
@@ -376,8 +501,8 @@ async function openComputer(player) {
   } else target = /** @type {any} */ (choices[b.selection])();
   if (!target) return;
   const problems = fireFromComputer(player, weapon, target);
-  if (problems.length) player.sendMessage(PREFIX + "§cCAN'T FIRE YET:\n§e- " + problems.join("\n§e- "));
-  else player.sendMessage(PREFIX + `§aFIRING ${weapon.label}§r §7at ${target.x} ${target.z}. Your detonator now fires it too.`);
+  if (problems.length) player.sendMessage(PREFIX + "§c" + problems[0]);
+  else player.sendMessage(PREFIX + `§aFIRING ${weapon.label}§r §7at ${target.x} ${target.z}.`);
 }
 
 /** Button handler (main.js). Returns true if it was the computer's button. */
