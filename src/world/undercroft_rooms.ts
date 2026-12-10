@@ -160,9 +160,9 @@ const garden: Theme = (world, r, y, put) => {
     for (let z = r.z1 + 2; z <= r.z2 - 2; z += 3) {
       if (Math.hypot(x - cx, z - cz) < 5) continue;
       if (((x + z) & 7) === 0) {
-        // A little tree: log, leaves crown.
+        // A little glass tree, like the ones up top: log, green-glass crown.
         for (let h = 1; h <= 3; h++) put(x, h, z, P.oakLog);
-        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) put(x + dx, 4, z + dz, P.oakLeaves);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) put(x + dx, 4, z + dz, P.greenGlass);
       } else {
         world.set(x, y, z, P.grassBlock);
         put(x, 1, z, flowers[i++ % flowers.length]!);

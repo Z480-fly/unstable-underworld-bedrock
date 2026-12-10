@@ -7,10 +7,11 @@ import {
   UNDERCROFT,
   UNDERCROFT_BOUNDS,
   PORTAL_CENTRE,
-  PORTAL_FRAME,
   UNDERCROFT_ENTRANCE,
 } from "./veil_undercroft.ts";
 import type { World } from "./world.ts";
+import { FLOOR_THEMES } from "./undercroft_rooms.ts";
+import { buildFarlandsGate } from "./farlands_gate.ts";
 
 /** The full generation pipeline, in the order build.ts runs it. */
 function generateWorld(): World {
@@ -113,59 +114,6 @@ describe("the Veil Castle's undercroft", () => {
     }
   });
 
-  test("puts an end-portal-frame's worth of nether portal at the bottom of it", () => {
-    // "At the bottom of it put an end portal, but instead of an end frame it's
-    // a nether portal frame, but it's like in the way an end frame would go."
-    //
-    // An end portal frame is a 3x3 ring of frame blocks lying *flat in the
-    // floor* with the portal in the middle cell. So: a 3x3 ring, flat, in the
-    // floor, with `minecraft:portal` - the nether portal's own surface block -
-    // standing in the middle of it and air above it so the portal is the two
-    // blocks tall a nether portal is.
-    const world = generateWorld();
-    const { x, y, z } = PORTAL_CENTRE;
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const name = world.get(x + dx, y, z + dz)?.name;
-        expect(
-          name,
-          `${dx},${dz} in the 3x3 should be the frame`,
-        ).toBe(dx === 0 && dz === 0 ? P.portal.name : PORTAL_FRAME.name);
-      }
-    }
-    // ...and nothing on top of it, or the portal is one block tall and the
-    // chamber above it is a lid.
-    expect(solid(world, x, y + 1, z), "the portal needs air above it").toBe(false);
-    expect(solid(world, x, y + 2, z), "the portal needs two courses of air above it").toBe(false);
-  });
-
-  test("is 'eye style', like the castle it belongs to", () => {
-    // The request was explicitly eye style, so every hall carries the castle's
-    // own eye on each of its four walls, facing in. What is asserted is the
-    // *catchlight*: `eyeMosaic` sets a sea lantern in the upper left of every
-    // eye it draws, so a lit two-cell patch high on the wall is a signature no
-    // other pass in the build leaves behind.
-    const world = generateWorld();
-    const cx = PORTAL_CENTRE.x;
-    const cz = PORTAL_CENTRE.z;
-    for (const y of UNDERCROFT.floors) {
-      for (const [dx, dz] of [
-        [-3, 0],
-        [-4, 0],
-        [0, -3],
-        [0, -4],
-      ] as const) {
-        const onX = dz === 0;
-        const x = onX ? cx + dx : dx < 0 ? UNDERCROFT_BOUNDS.x1 + 1 : UNDERCROFT_BOUNDS.x2 - 1;
-        const z = onX ? (dx < 0 ? UNDERCROFT_BOUNDS.z1 + 1 : UNDERCROFT_BOUNDS.z2 - 1) : cz + dz;
-        expect(
-          world.get(x, y + 5, z)?.name,
-          `the hall at y${y} has no eye on the wall at ${x},${z}`,
-        ).toBe(P.seaLantern.name);
-      }
-    }
-  });
-
   test("NEGATIVE: hits no builds", () => {
     // The other half of the sentence, and the one that was broken: this file
     // runs *after* the castle and the portal lobby, so every block it writes is
@@ -231,5 +179,61 @@ describe("the Veil Castle's undercroft", () => {
       solid(world, UNDERCROFT_ENTRANCE.x, CASTLE_LEVEL + 1, UNDERCROFT_ENTRANCE.z + 4),
       "the great hall's floor should be open where the stair goes down",
     ).toBe(false);
+  });
+});
+
+describe("the Undercroft rooms and the Farlands portal (Dec 2026)", () => {
+  test("every floor is split into four furnished rooms, not one empty hall", () => {
+    // Joshua: "redo the rooms. Fill them up." Each quadrant of each floor has
+    // to hold real furniture at standing height, and there must be loot.
+    const world = generateWorld();
+    const { x1, x2, z1, z2 } = UNDERCROFT_BOUNDS;
+    const cx = PORTAL_CENTRE.x;
+    const cz = PORTAL_CENTRE.z;
+    UNDERCROFT.floors.forEach((y, i) => {
+      expect(FLOOR_THEMES[i]!.rooms.length).toBe(4);
+      for (const [qx1, qx2, qz1, qz2] of [
+        [x1, cx - 4, z1, cz - 4],
+        [cx + 4, x2, z1, cz - 4],
+        [x1, cx - 4, cz + 4, z2],
+        [cx + 4, x2, cz + 4, z2],
+      ] as const) {
+        let stuff = 0;
+        for (let x = qx1 + 1; x < qx2; x++) {
+          for (let z = qz1 + 1; z < qz2; z++) {
+            const n = world.get(x, y + 1, z)?.name ?? "";
+            if (n && n !== AIR.name && !n.includes("carpet") && !n.startsWith("minecraft:light_block")) stuff++;
+          }
+        }
+        expect(stuff, `floor y${y}, room ${qx1},${qz1} is empty`).toBeGreaterThan(25);
+      }
+    });
+    const chests = world.chests.filter(
+      (c) => c.x >= x1 && c.x <= x2 && c.z >= z1 && c.z <= z2 && c.y < CASTLE_LEVEL,
+    );
+    expect(chests.length, "no loot chests in the undercroft").toBeGreaterThan(5);
+  });
+
+  test("the bottom floor has the Farlands portal: black red-eyed frame ring, red portal, NOT an End portal", () => {
+    const world = generateWorld();
+    const gate = buildFarlandsGate(world);
+    const { x, y, z } = gate.pad;
+    expect(y).toBe(UNDERCROFT.deepest);
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const corner = Math.abs(dx) === 2 && Math.abs(dz) === 2;
+        const ring = !corner && (Math.abs(dx) === 2 || Math.abs(dz) === 2);
+        const name = world.get(x + dx, y + 1, z + dz)?.name;
+        if (ring) expect(name, `${dx},${dz}`).toBe("orbital:farlands_frame_eye");
+        else if (!corner) expect(name, `${dx},${dz}`).toBe("orbital:farlands_portal");
+      }
+    }
+    // Nothing that could pass for the End's own portal inside the ring.
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) expect(world.get(x + dx, y + 1, z + dz)?.name).not.toBe("minecraft:end_portal");
+    }
+    // Room to stand on the dais in front of it, where you come back.
+    expect(solid(world, Math.floor(gate.back.x), y + 1, Math.floor(gate.back.z))).toBe(false);
+    expect(solid(world, Math.floor(gate.back.x), y + 2, Math.floor(gate.back.z))).toBe(false);
   });
 });

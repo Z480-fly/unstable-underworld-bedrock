@@ -9,7 +9,7 @@
  *
  * The plan is built for a seven-year-old to find their way round:
  *
- *   causeway (x -211..-200)  ->  forecourt (x -199..-180)  ->  THE GATE (x -179)
+ *   causeway (x -210..-200)  ->  forecourt (x -199..-180)  ->  THE GATE (x -179)
  *   -> entrance hall (x -178..-172) -> GRAND HALL (x -171..-141, under the dome)
  *        north door -> LIBRARY     (x -170..-132, z 100..114)
  *        south door -> TRADING HALL (x -170..-132, z 152..166)
@@ -48,7 +48,7 @@ const RUNNER_EDGE = P.goldBlock;
 
 /** Exported so tests, the map and the trader function agree with the build. */
 export const PALACE = {
-  causeway: { x1: -211, x2: -200, z1: MID - 5, z2: MID + 5 },
+  causeway: { x1: -210, x2: -200, z1: MID - 5, z2: MID + 5 },
   forecourt: { x1: -199, x2: -180, z1: MID - 20, z2: MID + 20 },
   gateX: -179,
   gate: { z1: MID - 4, z2: MID + 4, top: L + 15 },
@@ -657,7 +657,9 @@ function outerSpires(world: World): void {
     [-169, 101],
     [-169, 165],
   ] as const) {
-    roundTower(world, x, z, 3, L + 26);
+    // Turrets standing on the wing roofs, not on the floor: at ground level
+    // they filled the rooms' corners and walled up two trader stalls.
+    roundTower(world, x, z, 3, L + 30, PALACE.library.ceiling + 1);
   }
   // Little pinnacles along the wing ridges.
   for (const z of [108, 159]) {

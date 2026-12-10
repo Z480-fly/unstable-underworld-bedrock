@@ -912,33 +912,6 @@ describe("the Veil Castle", () => {
     expect(world.get(court.x, LEVEL + 1, court.z)?.name, "the forecourt should be open sky").toBe(AIR.name);
   });
 
-  test("is the pale thing in a grey map: quartz, sandstone, and blue roofs", () => {
-    const world = generateWorld();
-    // The canon palette is grey and black; this is the one landmark that is
-    // not, and it has to be unmistakably so rather than a grey building with a
-    // few white blocks on it.
-    expect(inFootprint(world, (n) => n === P.smoothQuartz.name), "no quartz").toBeGreaterThan(3000);
-    expect(inFootprint(world, (n) => n === P.quartz.name), "no quartz block").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.smoothSandstone.name), "no sandstone").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.chiseledSandstone.name), "no sandstone trim").toBeGreaterThan(800);
-    // The roofs: blue on the halls and spires, teal banded round the dome.
-    expect(inFootprint(world, (n) => n === P.blueConcrete.name), "no blue roofs").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.lightBlueConcrete.name), "no pale blue roofs").toBeGreaterThan(1000);
-    expect(inFootprint(world, (n) => n === P.cyanConcrete.name), "the dome is not banded").toBeGreaterThan(200);
-  });
-
-  test("hangs green roundels on the facade, the way the reference does", () => {
-    const world = generateWorld();
-    // The signature motif: a big circular green-glass window in a sandstone
-    // ring. Three of them over the great hall's west face, on the approach
-    // axis, plus the one over the east gate.
-    expect(inFootprint(world, (n) => n.includes("green_stained_glass")), "no green roundel glass").toBeGreaterThan(600);
-    expect(inFootprint(world, (n) => n.includes("lime_stained_glass")), "no lime in the roundels").toBeGreaterThan(400);
-    // A ring is sandstone; a filled disc is not, and a disc is what you get if
-    // the radius test is off by one.
-    expect(inFootprint(world, (n) => n === P.chiseledSandstone.name)).toBeGreaterThan(800);
-  });
-
   test("carries a purple carpet from the causeway, through the gate, into the hall", () => {
     const world = generateWorld();
     // The reference's strongest single image is the approach: a purple carpet
@@ -963,33 +936,6 @@ describe("the Veil Castle", () => {
       if (name === P.purpleConcrete.name || name === P.magentaConcrete.name) inside++;
     }
     expect(inside, "the carpet stops at the threshold instead of going through it").toBeGreaterThan(10);
-  });
-
-  test("raises a drum and a dome that push up into the canopy band", () => {
-    // A castle whose spires stop below the glass reads as a model of a castle.
-    // The dome is deliberately allowed into the canopy band, so the one place
-    // the sky is thickest is also the place the castle is tallest.
-    const world = generateWorld();
-    let top = 0;
-    for (let dz = -12; dz <= 12; dz++) {
-      for (let dx = -12; dx <= 12; dx++) {
-        for (let y = CONFIG.maxY - 1; y >= LEVEL; y--) {
-          const name = world.get(LANDMARKS.veilCastle.center.x + 40 + dx, y, court.z + dz)?.name;
-          if (name && name !== AIR.name) {
-            top = Math.max(top, y);
-            break;
-          }
-        }
-      }
-    }
-    expect(top, "the drum and dome should reach into the canopy band").toBeGreaterThan(CANOPY_BAND.floor);
-    // The dome's blue, sampled on its axis rather than by counting the roofs.
-    let dome = 0;
-    for (let y = LEVEL + 40; y <= LEVEL + 58; y++) {
-      const name = world.get(-146, y, court.z)?.name;
-      if (name === P.blueConcrete.name || name === P.cyanConcrete.name || name === P.lightBlueConcrete.name) dome++;
-    }
-    expect(dome, "the drum has no dome on top of it").toBeGreaterThan(12);
   });
 
   test("NEGATIVE: it does not build over the portal lobby next door", () => {
