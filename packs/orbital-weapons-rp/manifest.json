@@ -1,0 +1,27 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Orbital Weapons: Resources",
+    "description": "Looks for the paralyzed captive mobs (wither, ender dragon, warden, elder guardian).",
+    "uuid": "7ad5fe41-2be8-48d2-b803-b6b04adad568",
+    "version": [3, 9, 0],
+    "min_engine_version": [
+      1,
+      21,
+      120
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "1557f235-72ed-404c-aa47-2068ed09184b",
+      "version": [3, 9, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "b2af3877-615e-4843-a3ff-fd6aa5671b65",
+      "version": [3, 9, 0]
+    }
+  ]
+}
