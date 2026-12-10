@@ -14,6 +14,8 @@ Vendored from Z480-fly/jarvis-glasses (branch `claude/friendly-franklin-y5xh4h`,
 - **Protected zones**: no strike may hit the spawn meadow, the Veil Castle,
   Purgatory, the map vault, the Farlands gate or the base. The map's build writes
   them into `scripts/farlands_config.js`.
+- **Players' homes are protected**: no strike lands within 64 blocks of any bed a
+  player has slept in (their spawn point, remembered in the world).
 - **Far-away shots fixed.** Bedrock silently adds no ticking area when one is
   removed and one with the same name added in the same tick. The old single
   `orbital_target` name hit that on every second shot, so the payload landed in
