@@ -224,15 +224,13 @@ export const LANDMARKS = {
   },
   wardenArena: {
     id: "wardenArena",
-    name: "The Warden's Deep Dark",
-    center: { x: -300, z: 300 },
-    // Widened to 50x50. The bowl is radius 21 and the ring walk around it runs
-    // from 22 out to the plate edge, so on the old 48x40 footprint the walk's
-    // north and south arcs were written out over the void with nothing under
-    // them - the arena had a rail floating in mid-air on two sides.
-    footprint: { kind: "rect", x1: -325, z1: 275, x2: -275, z2: 325 },
+    name: "The Ancient City",
+    center: { x: -276, z: 300 },
+    // Dec 10: the sculk bowl became a real Ancient City in a cavern under a
+    // 97x89 roof plate (see deep_dark_city.ts). The roof is the old plate level.
+    footprint: { kind: "rect", x1: -324, z1: 262, x2: -228, z2: 350 },
     source:
-      "A lit ring walk around a sculk bowl, with a switchback stair down to a floor of spreading sculk and a shrieker at the centre - an arena for a fight that has not happened yet.",
+      "Joshua's Ancient City: a gothic deepslate city in a Deep Dark cavern, reached through a great arch and a lit stair from the roof, with shriekers that summon the Warden.",
   },
   endRuin: {
     id: "endRuin",

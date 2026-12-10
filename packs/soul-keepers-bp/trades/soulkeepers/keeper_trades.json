@@ -1,118 +1,1136 @@
 {
   "tiers": [
     {
-      "trades": [
+      "groups": [
         {
-          "wants": [
+          "num_to_select": 6,
+          "trades": [
             {
-              "item": "minecraft:emerald",
-              "quantity": 8
-            }
-          ],
-          "gives": [
-            {
-              "item": "minecraft:gold_ingot",
-              "quantity": 4
-            }
-          ],
-          "max_uses": 64,
-          "trader_exp": 1
-        },
-        {
-          "wants": [
-            {
-              "item": "minecraft:emerald",
-              "quantity": 16
-            }
-          ],
-          "gives": [
-            {
-              "item": "minecraft:gold_block",
-              "quantity": 1
-            }
-          ],
-          "max_uses": 32,
-          "trader_exp": 1
-        },
-        {
-          "wants": [
-            {
-              "item": "minecraft:emerald",
-              "quantity": 24
-            }
-          ],
-          "gives": [
-            {
-              "item": "minecraft:netherite_scrap",
-              "quantity": 1
-            }
-          ],
-          "max_uses": 16,
-          "trader_exp": 2
-        },
-        {
-          "wants": [
-            {
-              "item": "minecraft:gold_ingot",
-              "quantity": 8
-            }
-          ],
-          "gives": [
-            {
-              "item": "minecraft:netherite_ingot",
-              "quantity": 1
-            }
-          ],
-          "max_uses": 8,
-          "trader_exp": 2
-        },
-        {
-          "wants": [
-            {
-              "item": "minecraft:emerald",
-              "quantity": 32
-            }
-          ],
-          "gives": [
-            {
-              "item": "soulkeepers:keeper_blade",
-              "functions": [
+              "wants": [
                 {
-                  "function": "enchant_with_levels",
-                  "levels": {
-                    "min": 4,
-                    "max": 5
-                  }
+                  "item": "minecraft:emerald",
+                  "quantity": 8
                 }
-              ]
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:gold_ingot",
+                  "quantity": 4
+                }
+              ],
+              "max_uses": 64,
+              "trader_exp": 1
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:gold_block",
+                  "quantity": 1
+                }
+              ],
+              "max_uses": 32,
+              "trader_exp": 1
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 24
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:netherite_scrap",
+                  "quantity": 1
+                }
+              ],
+              "max_uses": 16,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:gold_ingot",
+                  "quantity": 8
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:netherite_ingot",
+                  "quantity": 1
+                }
+              ],
+              "max_uses": 8,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 32
+                }
+              ],
+              "gives": [
+                {
+                  "item": "soulkeepers:keeper_blade",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "levels": {
+                        "min": 4,
+                        "max": 5
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 4,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 48
+                }
+              ],
+              "gives": [
+                {
+                  "item": "soulkeepers:keeper_helm",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "levels": {
+                        "min": 3,
+                        "max": 4
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 4,
+              "trader_exp": 3
             }
-          ],
-          "max_uses": 4,
-          "trader_exp": 3
+          ]
         },
         {
-          "wants": [
+          "num_to_select": 4,
+          "trades": [
             {
-              "item": "minecraft:emerald",
-              "quantity": 48
-            }
-          ],
-          "gives": [
-            {
-              "item": "soulkeepers:keeper_helm",
-              "functions": [
+              "wants": [
                 {
-                  "function": "enchant_with_levels",
-                  "levels": {
-                    "min": 3,
-                    "max": 4
-                  }
+                  "item": "minecraft:emerald",
+                  "quantity": 6
                 }
-              ]
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_helmet",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 9
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_chestplate",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 8
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_leggings",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 6
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_boots",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 6
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_sword",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 6
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:iron_axe",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 10,
+                        "max": 20
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 10
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:bow",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 15,
+                        "max": 25
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 10
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:crossbow",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 15,
+                        "max": 25
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 3,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 20
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:diamond_sword",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 20,
+                        "max": 30
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 24
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:diamond_chestplate",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 20,
+                        "max": 30
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:diamond_helmet",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 20,
+                        "max": 30
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:diamond_boots",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 20,
+                        "max": 30
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 18
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:diamond_pickaxe",
+                  "functions": [
+                    {
+                      "function": "enchant_with_levels",
+                      "treasure": false,
+                      "levels": {
+                        "min": 20,
+                        "max": 30
+                      }
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 12
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:shield"
+                }
+              ],
+              "max_uses": 4,
+              "trader_exp": 1
             }
-          ],
-          "max_uses": 4,
-          "trader_exp": 3
+          ]
+        },
+        {
+          "num_to_select": 3,
+          "trades": [
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 8
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "enchant_book_for_trading",
+                      "base_cost": 2,
+                      "base_random_cost": 5,
+                      "per_level_random_cost": 10,
+                      "per_level_cost": 3
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 6,
+              "trader_exp": 2
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 10
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "protection",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 10
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "sharpness",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 10
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "power",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 8
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "unbreaking",
+                          "level": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 8
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "efficiency",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 8
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "feather_falling",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            }
+          ]
+        },
+        {
+          "num_to_select": 2,
+          "trades": [
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 24
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "mending",
+                          "level": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 18
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "protection",
+                          "level": 4
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 18
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "sharpness",
+                          "level": 5
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 14
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "unbreaking",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 20
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "looting",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 20
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "fortune",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 14
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "silk_touch",
+                          "level": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "infinity",
+                          "level": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "efficiency",
+                          "level": 5
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 12
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "feather_falling",
+                          "level": 4
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 16
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "fire_aspect",
+                          "level": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 12
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "flame",
+                          "level": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 28
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "swift_sneak",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 20
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "soul_speed",
+                          "level": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 1,
+              "trader_exp": 3
+            },
+            {
+              "wants": [
+                {
+                  "item": "minecraft:emerald",
+                  "quantity": 18
+                },
+                {
+                  "item": "minecraft:book",
+                  "quantity": 1
+                }
+              ],
+              "gives": [
+                {
+                  "item": "minecraft:enchanted_book",
+                  "functions": [
+                    {
+                      "function": "specific_enchants",
+                      "enchants": [
+                        {
+                          "id": "power",
+                          "level": 5
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "max_uses": 2,
+              "trader_exp": 3
+            }
+          ]
         }
       ]
     }

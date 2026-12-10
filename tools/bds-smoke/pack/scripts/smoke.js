@@ -5,6 +5,7 @@ import { world, system, GameMode, ItemStack, Direction } from "@minecraft/server
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { CONFIG } from "./config.js";
 import { CHECKPOINTS, MAP_VAULT, MAP_NAME } from "./checkpoints.js";
+import { ancientCity } from "./ancient_city.js";
 
 const sleep = (ticks) => new Promise((r) => system.runTimeout(r, ticks));
 const dim = () => world.getDimension("overworld");
@@ -21,6 +22,14 @@ const fmt = (p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`;
 const inBox = (l, b) => l.x >= b.x1 && l.x < b.x2 + 1 && l.y >= b.y1 && l.y < b.y2 + 1 && l.z >= b.z1 && l.z < b.z2 + 1;
 const health = (e) => e.getComponent("minecraft:health");
 function heal(p) { const h = health(p); h.setCurrentValue(h.effectiveMax); }
+// Normal-difficulty Keepers can two-shot a bare player, and a dead sim player fails
+// every check after it. Extra hearts keep it alive while hits are still measured.
+function toughen(p) {
+  if (!p.isValid) return;
+  try { if (health(p).currentValue <= 0) p.respawn(); } catch {}
+  p.addEffect("health_boost", 20 * 120, { amplifier: 9, showParticles: false });
+  heal(p);
+}
 function clearMobs() {
   for (const e of dim().getEntities({ location: CONFIG.spawn, maxDistance: 40 })) {
     if (e.typeId !== "minecraft:player") try { e.remove(); } catch {}
@@ -68,7 +77,7 @@ async function rules() {
   report(g.doTileDrops === true, "rule doTileDrops", String(g.doTileDrops));
   report(g.keepInventory === false, "rule keepInventory off", String(g.keepInventory));
   report(g.doMobSpawning === true, "rule doMobSpawning", String(g.doMobSpawning));
-  report(String(world.getDifficulty()).toLowerCase() !== "peaceful", "difficulty not peaceful", String(world.getDifficulty()));
+  report(String(world.getDifficulty()).toLowerCase() === "normal", "difficulty is Normal", String(world.getDifficulty()));
 }
 
 async function join(p) {
@@ -100,6 +109,10 @@ async function checkpoints(p) {
   const sign = dim().getBlock(br.sign);
   const text = sign?.getComponent("minecraft:sign")?.getText() ?? "";
   report(text.includes("The Breach"), "checkpoint sign written", `${sign?.typeId}: ${text.replace(/\n/g, " / ")}`);
+  const post = br.post && dim().getBlock(br.post);
+  const ptext = post?.getComponent("minecraft:sign")?.getText() ?? "";
+  report(ptext.includes("Veil Castle") && /[<>^v]/.test(ptext) && ptext.split("\n").length === 4,
+    "signpost points the way to the Veil Castle and 3 nearby landmarks", `${post?.typeId}: ${ptext.replace(/\n/g, " / ")}`);
   p.teleport(CONFIG.spawn);
   await sleep(20);
   p.runCommand(`scriptevent uw:travel ${br.label}`);
@@ -173,7 +186,7 @@ function spawnNear(p, id, dx, dz) {
 }
 
 async function mobMoves(p, id, name) {
-  clearMobs(); heal(p);
+  clearMobs(); toughen(p);
   const m = spawnNear(p, id, 10, 0);
   const start = { ...m.location };
   const hp0 = health(p).currentValue;
@@ -204,6 +217,162 @@ async function mobMoves(p, id, name) {
   if (m.isValid) m.remove();
 }
 
+
+// Joshua (Dec 9): "they stop hitting me after a while", zombies "don't do anything",
+// blazes "suck", skeletons lost their fire bows. A 45 s fight against one Keeper:
+// the player sidesteps every 5 s like a real player would, and is healed each
+// half-second so the fight never ends early. Counts real hits (not fire ticks),
+// the damage per hit, and whether the hit sets you on fire / withers you.
+async function combat(p, id, name, want) {
+  clearMobs(); toughen(p);
+  for (const e of p.getEffects()) p.removeEffect(e.typeId);
+  p.extinguishFire?.();
+  const base = { ...p.location };
+  const m = spawnNear(p, id, 8, 0);
+  const hits = [];
+  let fire = 0, wither = 0;
+  const t0 = system.currentTick;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    const c = String(ev.damageSource.cause);
+    if (c === "fireTick" || c === "fire" || c === "wither" || c === "magic") return;
+    hits.push({ t: system.currentTick - t0, dmg: ev.damage, cause: c });
+  });
+  for (let i = 0; i < 90; i++) {
+    await sleep(10);
+    if (!m.isValid) break;
+    if (p.getComponent("minecraft:onfire")) { fire++; p.extinguishFire?.(); }
+    if (p.getEffect("wither")) { wither++; p.removeEffect("wither"); }
+    heal(p);
+    if (i % 10 === 9) p.teleport({ x: base.x + ((i / 10) % 2 ? 3 : -3), y: base.y, z: base.z + ((i / 10) % 3) - 1 });
+  }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  const win = [0, 0, 0];
+  for (const h of hits) win[Math.min(2, Math.floor(h.t / 300))]++;
+  const avg = hits.length ? hits.reduce((a, h) => a + h.dmg, 0) / hits.length : 0;
+  report(null, `${name} fight`, `hits per 15 s ${win.join("/")}, avg ${avg.toFixed(1)} dmg, causes ${[...new Set(hits.map((h) => h.cause))].join(",")}, fire ${fire}, wither ${wither}`);
+  report(win[2] > 0 && win[1] > 0, `${name} keeps attacking for 45 s`, `hits per 15 s ${win.join("/")}`);
+  report(avg >= want.dmg, `${name} hits hard enough`, `avg ${avg.toFixed(1)} >= ${want.dmg}`);
+  if (want.fire) report(fire > 0, `${name} sets you on fire`, `${fire} half-seconds burning`);
+  if (want.wither) report(wither > 0, `${name} withers you`, `${wither} half-seconds withered`);
+  if (m.isValid) m.remove();
+  p.teleport(base);
+}
+
+
+// Joshua (Dec 10): "they stop hitting me after a while". Out in real Underworld
+// terrain (not the flat meadow), the player backs off 18 blocks at a walk and
+// waits. The Keeper has to keep its target, follow, and land hits again.
+async function chase(p, id, name, at) {
+  const o = dim();
+  o.runCommand(`tickingarea add circle ${at.x} ${at.y} ${at.z} 3 smoke_chase true`);
+  await sleep(60);
+  const tidy = (keep) => { for (const e of o.getEntities({ location: at, maxDistance: 60 })) if (e.typeId !== "minecraft:player" && e.id !== keep && e.typeId !== "minecraft:xp_orb") try { e.remove(); } catch {} };
+  const groundAt = (x, z, y) => { const g = groundBelow(Math.floor(x), Math.floor(z), Math.floor(y) + 6); return g === undefined ? undefined : g + 1; };
+  const y0 = groundAt(at.x, at.z, at.y) ?? at.y;
+  const path = [];
+  { let x = at.x + 0.5, z = at.z + 0.5, y = y0, last = [0, 0];
+    const dirs = [[-1, 0], [0, 1], [0, -1], [1, 0]];
+    for (let step = 0; step < 18; step++) {
+      for (const [dx, dz] of dirs) {
+        if (dx === -last[0] && dz === -last[1]) continue;
+        const ny = groundAt(x + dx, z + dz, y);
+        if (ny !== undefined && Math.abs(ny - y) <= 1) { x += dx; z += dz; y = ny; last = [dx, dz]; break; }
+      }
+      path.push({ x, y, z });
+    } }
+  p.teleport({ x: at.x + 0.5, y: y0, z: at.z + 0.5 });
+  toughen(p);
+  await sleep(20);
+  tidy();
+  const m = spawnNear(p, id, 6, 0);
+  let hitsNear = 0, hitsAfter = 0, phase = 0;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    const c = String(ev.damageSource.cause);
+    if (c === "fireTick" || c === "fire" || c === "wither") return;
+    if (phase === 0) hitsNear++; else if (phase === 2) hitsAfter++;
+  });
+  for (let i = 0; i < 16; i++) { await sleep(10); tidy(m.id); heal(p); }
+  // walk away 18 blocks at 2 blocks a second, along the ground (path planned up front)
+  phase = 1;
+  for (const step of path) { p.teleport(step); await sleep(10); tidy(m.id); heal(p); }
+  const away = { ...p.location };
+  phase = 2;
+  let closest = 99, tgt = "none";
+  for (let i = 0; i < 40; i++) {
+    await sleep(10); tidy(m.id); heal(p);
+    if (!m.isValid) break;
+    closest = Math.min(closest, d(m.location, p.location));
+    try { if (m.target) tgt = m.target.typeId; } catch {}
+  }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  report(null, `${name} chase`, `at ${fmt(at)}, walked to ${fmt(away)}; hits before ${hitsNear}, after ${hitsAfter}; closest ${closest.toFixed(1)}; target ${tgt}`);
+  report(hitsAfter > 0, `${name} follows and keeps attacking`, `${hitsAfter} hits in 20 s after you back off 18 blocks`);
+  if (m.isValid) m.remove();
+  o.runCommand("tickingarea remove smoke_chase");
+  p.teleport(CONFIG.spawn);
+  await sleep(40);
+}
+
+
+// Joshua (Dec 10): "what if they are not using stone?" Hits to kill each Keeper with
+// every sword tier. They must stay beatable with the starter stone sword and still
+// take a real fight with netherite (Keepers wear Protection IV netherite).
+const TIERS = ["wooden", "stone", "iron", "diamond", "netherite"];
+async function hitsToKill(p, id, sword) {
+  p.teleport(CONFIG.spawn); await sleep(5);
+  clearMobs(); toughen(p);
+  hold(p, `minecraft:${sword}_sword`);
+  const m = spawnNear(p, id, 2, 0);
+  let hits = 0;
+  for (; hits < 60 && m.isValid && health(m)?.currentValue > 0; hits++) {
+    p.lookAtEntity(m);
+    if (d(p.location, m.location) > 3) p.teleport({ x: m.location.x - 1.5, y: m.location.y, z: m.location.z });
+    p.attackEntity(m);
+    await sleep(13);
+    heal(p);
+  }
+  const dead = !m.isValid || health(m).currentValue <= 0;
+  if (m.isValid) m.remove();
+  return dead ? hits : 99;
+}
+async function gearTiers(p, id, name) {
+  const out = {};
+  p.addEffect("resistance", 20 * 120, { amplifier: 4, showParticles: false });
+  for (const t of TIERS) out[t] = await hitsToKill(p, id, t);
+  p.removeEffect("resistance");
+  for (const e of dim().getEntities({ type: "minecraft:item", location: p.location, maxDistance: 12 })) e.remove();
+  const line = TIERS.map((t) => `${t} ${out[t]}`).join(", ");
+  report(out.stone <= 16 && out.wooden <= 24, `${name} beatable with starter gear`, line);
+  report(out.netherite >= 4, `${name} still a fight with netherite`, line);
+}
+
+// The same fight in full diamond armor: hits hurt less, but fire and wither get
+// through armor, so 30 s next to a Keeper must still cost real hearts.
+async function armoredFight(p, id, name) {
+  const eq = p.getComponent("minecraft:equippable");
+  const slots = { Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" };
+  for (const [slot, piece] of Object.entries(slots)) eq.setEquipment(slot, new ItemStack(`minecraft:diamond_${piece}`, 1));
+  p.teleport(CONFIG.spawn); await sleep(5);
+  clearMobs(); toughen(p);
+  const m = spawnNear(p, id, 8, 0);
+  const dmg = [];
+  let total = 0;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    total += ev.damage;
+    const c = String(ev.damageSource.cause);
+    if (c !== "fireTick" && c !== "fire" && c !== "wither") dmg.push(ev.damage);
+  });
+  for (let i = 0; i < 60; i++) { await sleep(10); heal(p); if (i % 10 === 9) p.teleport({ x: CONFIG.spawn.x + ((i / 10) % 2 ? 2 : -2), y: CONFIG.spawn.y, z: CONFIG.spawn.z }); }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  if (m.isValid) m.remove();
+  for (const slot of Object.keys(slots)) eq.setEquipment(slot, undefined);
+  const avg = dmg.length ? dmg.reduce((a, b) => a + b, 0) / dmg.length : 0;
+  report(dmg.length > 0 && total >= 10, `${name} still hurts in diamond armor`, `${dmg.length} hits, avg ${avg.toFixed(1)} per hit, ${total.toFixed(0)} damage in 30 s with fire/wither`);
+}
+
 async function killAndLoot(p, id, name) {
   clearMobs(); heal(p);
   hold(p, "minecraft:stone_sword");
@@ -228,6 +397,23 @@ async function killAndLoot(p, id, name) {
   report(drops.length > 0, `${name} drops loot`, `${drops.join(",") || "nothing"}; xp orbs ${xp}`);
   for (const e of dim().getEntities({ type: "minecraft:item", location: where, maxDistance: 6 })) e.remove();
   p.removeEffect("resistance");
+}
+
+
+// Joshua (Dec 10): traders should sell armor, weapons, enchanted books and rare books.
+// Roll every trade's item once and check that the enchanted ones really carry enchantments.
+async function tradeGoods(p) {
+  clearMobs();
+  const at = { x: CONFIG.spawn.x + 4, y: CONFIG.spawn.y + 1, z: CONFIG.spawn.z };
+  dim().runCommand(`loot spawn ${at.x} ${at.y} ${at.z} loot "smoke/trades"`);
+  await sleep(10);
+  const items = dim().getEntities({ type: "minecraft:item", location: at, maxDistance: 4 }).map((e) => e.getComponent("minecraft:item").itemStack);
+  const want = items.filter((s) => /enchanted_book|helmet|chestplate|leggings|boots|sword|axe|bow|pickaxe/.test(s.typeId) && !/keeper_/.test(s.typeId));
+  const enchanted = want.filter((s) => { try { return s.getComponent("minecraft:enchantable")?.getEnchantments().length > 0; } catch { return false; } });
+  const sample = enchanted.slice(0, 6).map((s) => `${s.typeId.replace("minecraft:", "")}(${s.getComponent("minecraft:enchantable").getEnchantments().map((e) => `${e.type.id}${e.level}`).join("+")})`);
+  report(items.length === CONFIG.tradeCount, "every Keeper trade item exists", `${items.length}/${CONFIG.tradeCount}`);
+  report(want.length > 0 && enchanted.length === want.length, "trade gear and books come enchanted", `${enchanted.length}/${want.length}: ${sample.join(", ")}`);
+  for (const e of dim().getEntities({ type: "minecraft:item", location: at, maxDistance: 6 })) e.remove();
 }
 
 async function trader(p) {
@@ -300,11 +486,134 @@ async function purgatory(p) {
   report(p.hasTag("uw_prisoner") && d(p.location, jail) < 1.5, "no map travel out of Purgatory", fmt(p.location));
 }
 
+// --- Farlands base (orbital weapons) ---------------------------------------------
+
+function farlandsProgress() {
+  try { return world.scoreboard.getObjective("farlands")?.getScore("progress") ?? 0; } catch { return 0; }
+}
+function countNear(type, at, r) {
+  try { return dim().getEntities({ type, location: at, maxDistance: r }).length; } catch { return -1; }
+}
+async function farlands(p) {
+  const F = CONFIG.farlands;
+  // Free the earlier checks' ticking areas: the base builder and the strikes need some.
+  for (const a of ["smoke_cp", "smoke_vault", "smoke_cache", "smoke_post"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
+  // Nothing is built until someone uses the gate (building costs heavy ticks).
+  report(farlandsProgress() === 0, "Farlands base not built in the background", `progress ${farlandsProgress()} before anyone used the gate`);
+  dim().runCommand(`tickingarea add circle ${F.hub.x} ${F.hub.y} ${F.hub.z} 2 smoke_hub true`);
+  dim().runCommand(`tickingarea add circle ${F.pad.x} ${F.pad.y} ${F.pad.z} 1 smoke_gate true`);
+  await sleep(100);
+  const pad = dim().getBlock(F.pad);
+  const sheet = dim().getBlock({ x: F.pad.x, y: F.pad.y + 1, z: F.pad.z });
+  const eye = dim().getBlock({ x: F.pad.x + 2, y: F.pad.y + 1, z: F.pad.z });
+  report(pad?.typeId === "minecraft:obsidian" && sheet?.typeId === "orbital:farlands_portal" && eye?.typeId === "orbital:farlands_frame_eye",
+    "Farlands portal (red-eye frame + red portal) under the castle", `${pad?.typeId} / ${sheet?.typeId} / ${eye?.typeId} at ${F.pad.x} ${F.pad.y} ${F.pad.z}`);
+  // Stand on the gate: it starts the build and sends you over once the deck is down.
+  p.teleport({ x: F.pad.x + 3.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
+  await sleep(20);
+  let last = Date.now(), worst = 0, ticks = 0, slow = 0;
+  const timer = system.runInterval(() => { const now = Date.now(); const dt = now - last; last = now; ticks++; worst = Math.max(worst, dt); if (dt > 250) slow++; }, 1);
+  let waited = 0;
+  while (d(p.location, F.arrive) >= 3 && waited < 20 * 90) {
+    if (d(p.location, F.arrive) >= 3) p.teleport({ x: F.pad.x + 0.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
+    await sleep(20); waited += 20;
+  }
+  report(d(p.location, F.arrive) < 3, "gate builds the base and sends you to the Farlands", `${fmt(p.location)} after ${Math.round(waited / 20)} s`);
+  waited = 0;
+  while (farlandsProgress() < F.steps && waited < 20 * 360) { await sleep(100); waited += 100; }
+  system.clearRun(timer);
+  report(farlandsProgress() >= F.steps, "Farlands base finishes building", `progress ${farlandsProgress()}/${F.steps}, ${Math.round(waited / 20)} s after arriving`);
+  report(null, "Farlands build cost", `${ticks} ticks, worst ${worst} ms, ${slow} ticks over 250 ms`);
+  const button = dim().getBlock({ x: F.console.x, y: F.console.y + 1, z: F.console.z });
+  report(button?.typeId === "minecraft:polished_blackstone_button", "target computer button", String(button?.typeId));
+  const chest = dim().getBlock(F.chest)?.getComponent("minecraft:inventory")?.container;
+  let rods = 0;
+  for (let i = 0; i < (chest?.size ?? 0); i++) if ((chest.getItem(i)?.nameTag ?? "").includes("DETONATOR")) rods++;
+  report(rods >= 1, "detonators in the chest", `${rods} detonators`);
+  // Fall off: caught and put back on the deck.
+  await sleep(60); // past the gate's 3-second cooldown
+  p.teleport({ x: F.hub.x + 0.5, y: F.hub.y - 60, z: F.hub.z + 40.5 });
+  await sleep(20);
+  report(d(p.location, F.arrive) < 3, "falling off the base is caught", fmt(p.location));
+  // Fire ORBITAL TNT from the Farlands at an Underworld landmark, 50,000 blocks away.
+  const t = F.target;
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${t.x} ${t.z}`);
+  let tnt = 0;
+  for (let i = 0; i < 30 && tnt < 30; i++) { await sleep(10); tnt = Math.max(tnt, countNear("minecraft:tnt", { x: t.x, y: t.y, z: t.z }, 40)); }
+  report(tnt >= 30, "ORBITAL TNT lands 50,000 blocks away", `${tnt} TNT seen at ${t.name}`);
+  // A facility weapon: the Wither Cannon's real skulls, with no 15-second countdown.
+  p.runCommand(`scriptevent orbital:farlands fire wither ${t.x} ${t.z}`);
+  let skulls = 0, firstSkull = -1;
+  for (let i = 0; i < 60 && skulls < 5; i++) {
+    await sleep(10);
+    skulls = Math.max(skulls, countNear("orbital:wither_skull", { x: t.x, y: t.y + 30, z: t.z }, 60));
+    if (skulls > 0 && firstSkull < 0) firstSkull = (i + 1) * 10;
+  }
+  report(skulls >= 5 && firstSkull >= 0 && firstSkull <= 20 * 8, "Wither Cannon fires from the Farlands within seconds", `${skulls} skulls seen, first after ${(firstSkull / 20).toFixed(1)} s`);
+  // The facilities stand on ground joined to the deck, and the entrance tunnel has walls.
+  const wc = { x: F.hub.x - 310 - 56, y: F.hub.y - 40, z: F.hub.z - 20 - 4 - 112 + 1 }; // the Wither Cannon's corner
+  dim().runCommand(`tickingarea add ${wc.x} 0 ${wc.z} ${wc.x + 111} 0 ${wc.z + 111} smoke_wc true`);
+  await sleep(60);
+  const floor = dim().getBlock({ x: wc.x + 20, y: wc.y + 39, z: wc.z + 50 })?.typeId;
+  const wall = dim().getBlock({ x: wc.x + 52, y: wc.y + 30, z: wc.z + 13 })?.typeId; // beside the command-room door
+  const edge = dim().getBlock({ x: wc.x + 56, y: wc.y + 39, z: wc.z + 111 })?.typeId;
+  report(floor === "minecraft:polished_blackstone" && edge === "minecraft:polished_blackstone" && wall === "minecraft:blackstone",
+    "facility has ground to walk to its entrance", `floor ${floor}, deck edge ${edge}, tunnel wall ${wall}`);
+  try { dim().runCommand("tickingarea remove smoke_wc"); } catch {}
+  // Casting a detonator fires at once (here the Wither Cannon the computer last fired), no keys, no reel.
+  await sleep(20 * 15); // the last shot finishes
+  p.teleport({ x: t.x + 0.5, y: t.y, z: t.z + 0.5 });
+  p.addEffect("resistance", 600, { amplifier: 4, showParticles: false });
+  await sleep(40);
+  const rod = new ItemStack("minecraft:fishing_rod", 1);
+  rod.nameTag = "§r§c§lAPOCALYPSE DETONATOR";
+  p.lookAtBlock({ x: t.x + 24, y: t.y - 1, z: t.z });
+  await sleep(2);
+  const uses = [];
+  const sub = world.afterEvents.itemUse.subscribe((e) => uses.push(e.itemStack?.nameTag ?? e.itemStack?.typeId));
+  p.getComponent("minecraft:inventory").container.setItem(p.selectedSlotIndex, rod);
+  await sleep(2);
+  p.useItemInSlot(p.selectedSlotIndex);
+  let cast = 0;
+  for (let i = 0; i < 20 && cast < 3; i++) { await sleep(10); cast = Math.max(cast, countNear("orbital:wither_skull", { x: t.x + 24, y: t.y + 30, z: t.z }, 60)); }
+  world.afterEvents.itemUse.unsubscribe(sub);
+  report(cast >= 3, "casting the detonator fires straight away", `${cast} skulls within 10 s (item uses seen: ${uses.length})`);
+  p.teleport({ x: F.hub.x + 0.5, y: F.hub.y, z: F.hub.z + 4.5 });
+  await sleep(20);
+  // A protected zone is refused: nothing drops on the spawn meadow.
+  await sleep(20 * 9);
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${Math.floor(CONFIG.spawn.x)} ${Math.floor(CONFIG.spawn.z)}`);
+  await sleep(20 * 6);
+  const atSpawn = countNear("minecraft:tnt", CONFIG.spawn, 40);
+  report(atSpawn === 0, "spawn is protected from strikes", `${atSpawn} TNT at spawn`);
+  // A player's home (their bed / spawn point) is protected too.
+  const home = { x: t.x + 30, y: t.y, z: t.z + 30 };
+  p.setSpawnPoint({ dimension: dim(), ...home });
+  await sleep(20 * 9);
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${home.x} ${home.z}`);
+  await sleep(20 * 6);
+  const atHome = countNear("minecraft:tnt", home, 40);
+  report(atHome === 0, "a player's home is protected from strikes", `${atHome} TNT at the home`);
+  p.setSpawnPoint(undefined);
+  // Home again.
+  p.teleport({ x: F.homePad.x + 0.5, y: F.homePad.y + 1, z: F.homePad.z + 0.5 });
+  await sleep(30);
+  report(d(p.location, F.back) < 3, "pad home returns you to the portal under the castle", fmt(p.location));
+  await sleep(40);
+  const gs = dim().getBlock({ x: F.pad.x - 2, y: F.pad.y + 1, z: F.pad.z + 4 });
+  report(gs?.typeId === "minecraft:standing_sign", "sign by the Farlands portal says it is not the End", `${gs?.typeId}`);
+  for (const a of ["smoke_hub", "smoke_gate"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
+  p.teleport(CONFIG.spawn);
+  await sleep(20);
+}
+
 // --- run ---------------------------------------------------------------------
 
 async function run() {
   const o = dim();
   const s = CONFIG.spawn;
+  report(null, "weather", world.getDimension("overworld").getWeather?.() ?? "?");
+  o.runCommand("weather clear"); // rain puts out fire, which hides the fire-on-hit checks
   o.runCommand(`tickingarea add circle ${s.x} ${s.y} ${s.z} 4 smoke_spawn true`);
   const w = CONFIG.wing;
   o.runCommand(`tickingarea add ${w.x1} 0 ${w.z1} ${w.x2} 0 ${w.z2} smoke_wing true`);
@@ -318,12 +627,30 @@ async function run() {
   await guard("bruiser moves", () => mobMoves(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
   await guard("archer moves", () => mobMoves(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
   await guard("blaze moves", () => mobMoves(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("bruiser fight", () => combat(p, "soulkeepers:soul_keeper_zombie", "Bruiser", { dmg: 6, fire: true }));
+  await guard("archer fight", () => combat(p, "soulkeepers:soul_keeper_skeleton", "Archer", { dmg: 4, fire: true }));
+  await guard("blaze fight", () => combat(p, "soulkeepers:ashen_blaze", "Ashen Blaze", { dmg: 4, wither: true }));
+  const arena = CONFIG.posts.find((q) => q.id === "ruins_floor") ?? CONFIG.posts.find((q) => q.kind === "z");
+  await guard("bruiser chase", () => chase(p, "soulkeepers:soul_keeper_zombie", "Bruiser", arena));
+  await guard("archer chase", () => chase(p, "soulkeepers:soul_keeper_skeleton", "Archer", arena));
+  await guard("blaze chase", () => chase(p, "soulkeepers:ashen_blaze", "Ashen Blaze", arena));
+  await guard("bruiser tiers", () => gearTiers(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer tiers", () => gearTiers(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze tiers", () => gearTiers(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("bruiser armor", () => armoredFight(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer armor", () => armoredFight(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze armor", () => armoredFight(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
   await guard("bruiser loot", () => killAndLoot(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
   await guard("archer loot", () => killAndLoot(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
   await guard("blaze loot", () => killAndLoot(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
   await guard("trader", () => trader(p));
+  await guard("trade goods", () => tradeGoods(p));
   await guard("landmark post", () => landmarkPost(p));
   await guard("checkpoints", () => checkpoints(p));
+  // The city runs before the Farlands: the Farlands check fills the
+  // ticking-area budget (10 per dimension) and the city then never loads.
+  await guard("ancient city", () => ancientCity(p, CONFIG.city, report));
+  await guard("farlands", () => farlands(p));
   await guard("purgatory", () => purgatory(p));
   console.warn(`[smoke] DONE failures=${failures}`);
 }

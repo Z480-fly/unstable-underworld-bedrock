@@ -5,6 +5,7 @@
 // gives vanilla spawning nothing to work with.
 import { world, system } from "@minecraft/server";
 import "./landmarks.js"; // v1.0.7: fixed Soul Keeper posts at the landmarks
+import "./combat.js"; // v1.1.0: fire and wither on hit
 
 // No random keepers in the friendly places: the Overworld meadow and bridge, the
 // Breach, the Veil Castle and its Portal Lobby, the Glassworks and the Abandoned Village.

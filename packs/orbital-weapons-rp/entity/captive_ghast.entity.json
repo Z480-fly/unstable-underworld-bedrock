@@ -1,0 +1,37 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "orbital:captive_ghast",
+      "materials": {
+        "default": "ghast"
+      },
+      "textures": {
+        "default": "textures/entity/ghast/ghast",
+        "shooting": "textures/entity/ghast/ghast_shooting"
+      },
+      "geometry": {
+        "default": "geometry.ghast"
+      },
+      "spawn_egg": {
+        "base_color": "#F9F9F9",
+        "overlay_color": "#BCBCBC"
+      },
+      "animations": {
+        "move": "animation.ghast.move",
+        "scale": "animation.ghast.scale"
+      },
+      "animation_controllers": [
+        {
+          "move": "controller.animation.ghast.move"
+        }
+      ],
+      "render_controllers": [
+        "controller.render.ghast"
+      ],
+      "scripts": {
+        "scale": "0.45"
+      }
+    }
+  }
+}

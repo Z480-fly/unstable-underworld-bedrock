@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { UNDERCROFT_BOUNDS } from "./veil_undercroft.ts";
 import { AIR } from "./blocks.ts";
 import { CACHES } from "./emeralds.ts";
 import { buildSceneWorld, type Scene } from "./scene.ts";
@@ -52,8 +53,12 @@ describe("emeralds", () => {
 
   test("each cache chest is a chest block holding its emeralds", () => {
     const { world } = scene;
-    // Every filled chest is a cache, apart from the Underworld Map's vault.
-    expect(world.chests.filter((c) => !c.items.some((i) => i.mapUuid !== undefined)).length).toBe(CACHES.length);
+    // Every filled chest is a cache, apart from the Underworld Map's vault, the
+    // Ancient City's loot-table chests and the Veil Castle undercroft's room
+    // chests (undercroft_rooms.ts).
+    const U = UNDERCROFT_BOUNDS;
+    const inUndercroft = (c: { x: number; z: number }) => c.x >= U.x1 && c.x <= U.x2 && c.z >= U.z1 && c.z <= U.z2;
+    expect(world.chests.filter((c) => !c.lootTable && !c.items.some((i) => i.mapUuid !== undefined) && !inUndercroft(c)).length).toBe(CACHES.length);
     for (const cache of scene.emeralds.caches) {
       expect(world.get(cache.chest.x, cache.chest.y, cache.chest.z)?.name).toBe("minecraft:chest");
       const entity = world.chests.find((c) => c.x === cache.chest.x && c.y === cache.chest.y && c.z === cache.chest.z);

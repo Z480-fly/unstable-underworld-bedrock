@@ -20,17 +20,10 @@
       "minecraft:projectile": {
         "on_hit": {
           "impact_damage": {
-            "damage": 6,
+            "damage": 8,
             "knockback": true,
             "semi_random_diff_damage": false,
             "destroy_on_hit": true
-          },
-          "definition_event": {
-            "affect_projectile": true,
-            "event_trigger": {
-              "event": "minecraft:wither_on_hit",
-              "target": "self"
-            }
           },
           "particle_on_hit": {
             "particle_type": "largesmoke",
@@ -42,10 +35,10 @@
             "pitch": 0.7
           }
         },
-        "power": 1.2,
-        "gravity": 0.03,
+        "power": 1.6,
+        "gravity": 0.0,
         "liquid_inertia": 0.6,
-        "uncertainty_base": 1.0,
+        "uncertainty_base": 0.4,
         "anchor": 1,
         "offset": [
           0,
@@ -54,7 +47,8 @@
         ],
         "should_bounce": false,
         "reflect_on_hurt": true,
-        "hit_sound": "wither.hurt"
+        "hit_sound": "wither.hurt",
+        "uncertainty_multiplier": 0.0
       },
       "minecraft:physics": {},
       "minecraft:pushable": {

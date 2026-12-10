@@ -13,7 +13,8 @@ from the private `Z480-fly/bedrock-toolkit` repo, unzip it to `/tmp/bds` (or set
 ## What it checks
 
 **World rules.** doMobLoot, doTileDrops, doMobSpawning on; keepInventory off;
-difficulty not peaceful.
+difficulty Normal (the server runs at the world's own level.dat difficulty).
+Rain is cleared first: it puts fire out and hides the fire-on-hit checks.
 
 **First join.** Survival, at the meadow spawn, not sent to Purgatory, starter
 kit in the inventory, starter chest beside spawn filled, a Keeper's Cache chest
@@ -24,11 +25,24 @@ the player can place a block.
 
 **Each hostile Keeper (Bruiser, Archer, Ashen Blaze).** Moves toward the player
 or shoots; hurts the player; dies to the starter stone sword in 20 hits or
-fewer; drops loot and XP.
+fewer; drops loot and XP. The player gets 10 extra hearts (Health Boost) in
+the fight checks so Normal-difficulty hits can be measured without dying.
+
+- **Fight (45 s, sidestepping):** keeps hitting in every 15 s window; average
+  hit Bruiser/Archer/Blaze at least 6/4/4; Bruiser and Archer set you on fire,
+  blaze skulls wither you.
+- **Chase (real Underworld terrain at the ruins_floor post):** the player walks
+  18 blocks away; the Keeper follows and lands hits in the next 20 s.
+- **Gear tiers:** hits to kill with wooden..netherite swords; stone at most 16,
+  netherite at least 4 (Keepers wear Protection IV netherite).
+- **Diamond armor:** 30 s next to each Keeper in full diamond still costs at
+  least 10 damage (fire and wither go through armor).
 
 **Traders.** A Keeper trader accepts a tap. The simulated player cannot see
 screens, so **open a trade on a phone once per pack change**. The pack test
-(`src/tools/pack.test.ts`) checks the trader has what the trade screen needs.
+(`src/tools/pack.test.ts`) checks the trader has what the trade screen needs. Every trade's item is
+rolled once from a loot table built from the trade file; all gear and books
+must come out enchanted.
 
 **Landmark posts.** A post fills with its Keeper and the Keeper comes at a
 player.
@@ -56,3 +70,12 @@ Survival, outside the wing.
 Add a check to `tools/bds-smoke/pack/scripts/smoke.js` for every new thing a
 player is meant to be able to do. Run the check against the old build first and
 watch it fail, so you know it can.
+
+**Farlands base (Orbital Weapons).** The base builds itself within 6 minutes
+of the world opening (deck, sky cannons, all 7 facilities); the Gate Field pad
+is there and sends you to the base; the target computer button and the
+detonator chest are there; falling off the base is caught; ORBITAL TNT and the
+Wither Cannon fired from the base land on an Underworld landmark 50,000 blocks
+away; a strike at the spawn meadow is refused; the pad home returns you to the
+Gate Field. The target computer's menus are screens, so **fire one weapon from
+the computer on a phone once per pack change**.

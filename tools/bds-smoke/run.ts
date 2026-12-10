@@ -18,12 +18,13 @@ import nbt from "prismarine-nbt";
 import { OVERWORLD_SPAWN } from "../../src/world/overworld_gate.ts";
 import { escapeLayout } from "../../src/world/purgatory_escape.ts";
 import { buildSceneWorld } from "../../src/world/scene.ts";
+import { CITY, cityReport } from "../../src/world/deep_dark_city.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const BDS = process.env.BDS_DIR ?? "/tmp/bds";
 const LEVEL = "smoke";
 const skipBuild = process.argv.includes("--skip-build");
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 20 * 60 * 1000;
 
 if (!existsSync(join(BDS, "bedrock_server"))) {
   console.error(`no Bedrock server in ${BDS}: unpack bedrock-toolkit's server zip there, or set BDS_DIR`);
@@ -43,6 +44,22 @@ const landmarks = readFileSync(join(ROOT, "packs/soul-keepers-bp/scripts/landmar
 const posts = [...landmarks.matchAll(/\{ id: "([^"]+)", kind: "(\w)", x: (-?\d+), y: (-?\d+), z: (-?\d+) \}/g)].map((m) => ({
   id: m[1], kind: m[2], x: Number(m[3]), y: Number(m[4]), z: Number(m[5]),
 }));
+// The Farlands base: where its gate, hub and pads are (generated config + the pack's layout).
+const farlandsConfig = readFileSync(join(ROOT, "build", "world", "behavior_packs", "orbital_weapons_bp", "scripts", "farlands_config.js"), "utf8");
+const constOf = (name: string) => JSON.parse(farlandsConfig.match(new RegExp(`export const ${name} = ([\\s\\S]*?);\\n`))![1]);
+const fl = await import(join(ROOT, "packs", "orbital-weapons-bp", "scripts", "farlands_layout.js"));
+const flLandmarks = constOf("LANDMARKS") as Array<{ name: string; x: number; y: number; z: number }>;
+const farlands = {
+  steps: 4 + fl.FACILITIES.length,
+  pad: constOf("UNDERWORLD_PAD"),
+  back: constOf("UNDERWORLD_RETURN"),
+  hub: fl.HUB,
+  arrive: fl.HUB_ARRIVE,
+  console: fl.CONSOLE,
+  chest: fl.CHEST,
+  homePad: fl.HOME_PAD,
+  target: flLandmarks.find((l) => l.name === "The Ruins") ?? flLandmarks[0],
+};
 const config = {
   spawn: { x: OVERWORLD_SPAWN.x + 0.5, y: OVERWORLD_SPAWN.y, z: OVERWORLD_SPAWN.z + 0.5 },
   cacheChest: cache ? { x: cache.x, y: cache.y, z: cache.z } : null,
@@ -50,6 +67,8 @@ const config = {
   gateCheck: layout.gateCheck,
   outside: layout.outside,
   posts,
+  farlands,
+  city: { ...cityReport(scene.world), plaza: CITY.plaza },
   only: process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(",") : null,
 };
 
@@ -62,6 +81,15 @@ const smokePack = join(worldDir, "behavior_packs", "underworld_smoke");
 cpSync(join(import.meta.dir, "pack"), smokePack, { recursive: true });
 // The checkpoint plan the build generated, so the checks know where shrines are.
 cpSync(join(worldDir, "behavior_packs", "underworld_checkpoints", "scripts", "checkpoints.js"), join(smokePack, "scripts", "checkpoints.js"));
+// Every Keeper trade as a loot pool, so the checks can roll each one and confirm its
+// enchantments come out (the trade screen itself needs a phone).
+const trades = JSON.parse(readFileSync(join(ROOT, "packs/soul-keepers-bp/trades/soulkeepers/keeper_trades.json"), "utf8"));
+const allTrades = trades.tiers.flatMap((t: any) => t.trades ?? t.groups.flatMap((g: any) => g.trades));
+mkdirSync(join(smokePack, "loot_tables", "smoke"), { recursive: true });
+writeFileSync(join(smokePack, "loot_tables", "smoke", "trades.json"), JSON.stringify({
+  pools: allTrades.map((t: any) => ({ rolls: 1, entries: [{ type: "item", name: t.gives[0].item, weight: 1, functions: t.gives[0].functions ?? [] }] })),
+}));
+(config as any).tradeCount = allTrades.length;
 writeFileSync(join(smokePack, "scripts", "config.js"), `export const CONFIG = ${JSON.stringify(config, null, 2)};\n`);
 const bpList = JSON.parse(readFileSync(join(worldDir, "world_behavior_packs.json"), "utf8"));
 const smokeManifest = JSON.parse(readFileSync(join(smokePack, "manifest.json"), "utf8"));
@@ -72,6 +100,8 @@ writeFileSync(join(worldDir, "world_behavior_packs.json"), JSON.stringify(bpList
 const raw = readFileSync(join(worldDir, "level.dat"));
 const { parsed } = await nbt.parse(raw.subarray(8), "little");
 const byte = (value: number) => ({ type: "byte", value });
+// BDS takes difficulty from server.properties, a phone from level.dat: mirror the world's.
+const worldDifficulty = ["peaceful", "easy", "normal", "hard"][(parsed.value as any).Difficulty?.value ?? 1];
 (parsed.value as any).experiments = {
   type: "compound",
   value: { gametest: byte(1), experiments_ever_used: byte(1), saved_with_toggled_experiments: byte(1) },
@@ -89,6 +119,7 @@ const set = (k: string, v: string) => {
   props = new RegExp(`^${k}=`, "m").test(props) ? props.replace(new RegExp(`^${k}=.*$`, "m"), `${k}=${v}`) : `${props}\n${k}=${v}`;
 };
 set("level-name", LEVEL);
+set("difficulty", worldDifficulty);
 set("allow-cheats", "true");
 set("content-log-console-output-enabled", "true");
 set("content-log-level", "info");
@@ -107,7 +138,7 @@ const results: string[] = [];
 const contentErrors: string[] = [];
 let done = false;
 const decoder = new TextDecoder();
-const timer = setTimeout(() => { results.push("[smoke] FAIL timeout - no DONE within 10 minutes"); stop(); }, TIMEOUT_MS);
+const timer = setTimeout(() => { results.push("[smoke] FAIL timeout - no DONE within 20 minutes"); stop(); }, TIMEOUT_MS);
 function stop() {
   done = true;
   clearTimeout(timer);
