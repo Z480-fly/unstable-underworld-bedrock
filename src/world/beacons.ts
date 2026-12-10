@@ -100,6 +100,9 @@ export function beaconMast(world: World, id: LandmarkId): BeaconPlacement {
  */
 const BEACON_SITES: Partial<Record<LandmarkId, { x: number; z: number; baseY: number }>> = {
   veilCastle: { x: PALACE.beacon.x, z: PALACE.beacon.z, baseY: LEVEL + 25 },
+  // The Sunken City's centre is the Warden's old pit (shrieker at the bottom);
+  // a beacon there buried it. It stands on the city's north plaza instead.
+  ancientCity: { x: 280, z: 258, baseY: 44 },
 };
 
 function measureBeacon(world: World, id: LandmarkId): BeaconPlacement {
