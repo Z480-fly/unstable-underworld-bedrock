@@ -210,6 +210,15 @@ const GOT_SETTINGS = "uw_settings_given";
 function prisonOnDeath() {
   return world.getDynamicProperty(SETTING_PRISON) !== false;
 }
+function hasSettings(player) {
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return true;
+  for (let i = 0; i < inv.size; i++) {
+    const it = inv.getItem(i);
+    if (it?.typeId === "minecraft:clock" && it.nameTag === SETTINGS_NAME) return true;
+  }
+  return false;
+}
 function giveSettings(player) {
   const item = new ItemStack("minecraft:clock", 1);
   item.nameTag = SETTINGS_NAME;
@@ -288,7 +297,10 @@ function onPlayerDeath(player) {
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
   const player = ev.player;
-  if (!player.hasTag(GOT_SETTINGS) && giveSettings(player)) player.addTag(GOT_SETTINGS);
+  // The settings clock: on every spawn outside prison, if it was lost (it drops
+  // on death like anything else). Not in prison: the prison kit only comes to
+  // an empty inventory.
+  if (!player.hasTag(TAG.died) && !player.hasTag(TAG.prisoner)) system.runTimeout(() => { if (player.isValid && !hasSettings(player) && giveSettings(player)) player.addTag(GOT_SETTINGS); }, 10);
   if (player.hasTag(TAG.died)) {
     system.runTimeout(() => sendToPurgatory(player), 2);
   }
@@ -356,6 +368,7 @@ function escape(player) {
   player.removeTag(TAG.prisoner);
   releaseMode(player);
   const n = returnLocker(player);
+  if (!hasSettings(player)) giveSettings(player);
   title(player, "§aYou escaped Purgatory!", n ? "§7Your things are back in your inventory." : "§7Follow the road east to the Underworld.");
   world.sendMessage(`§7[Purgatory] §a${player.name} escaped Purgatory!`);
 }
