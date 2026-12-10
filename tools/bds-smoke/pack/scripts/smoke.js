@@ -1,7 +1,7 @@
 // Underworld survival smoke test. Run by tools/bds-smoke/run.ts on a Bedrock
 // Dedicated Server; prints one "[smoke] PASS|FAIL|INFO <name> - <detail>" line per
 // check and "[smoke] DONE" at the end. scripts/config.js is written by run.ts.
-import { world, system, GameMode, ItemStack, Direction } from "@minecraft/server";
+import { world, system, GameMode, ItemStack, Direction, EnchantmentType } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { CONFIG } from "./config.js";
 import { CHECKPOINTS, MAP_VAULT, MAP_NAME } from "./checkpoints.js";
@@ -186,6 +186,7 @@ function spawnNear(p, id, dx, dz) {
 }
 
 async function mobMoves(p, id, name) {
+  p.teleport(CONFIG.spawn); await sleep(10);
   clearMobs(); toughen(p);
   const m = spawnNear(p, id, 10, 0);
   const start = { ...m.location };
@@ -224,11 +225,13 @@ async function mobMoves(p, id, name) {
 // half-second so the fight never ends early. Counts real hits (not fire ticks),
 // the damage per hit, and whether the hit sets you on fire / withers you.
 async function combat(p, id, name, want) {
+  p.teleport(CONFIG.spawn); await sleep(10); // knockback from the last check moves the player
   clearMobs(); toughen(p);
   for (const e of p.getEffects()) p.removeEffect(e.typeId);
   p.extinguishFire?.();
   const base = { ...p.location };
   const m = spawnNear(p, id, 8, 0);
+  report(null, `${name} fight setup`, `player ${fmt(p.location)}, ${name} at ${fmt(m.location)}`);
   const hits = [];
   let fire = 0, wither = 0;
   const t0 = system.currentTick;
@@ -238,9 +241,11 @@ async function combat(p, id, name, want) {
     if (c === "fireTick" || c === "fire" || c === "wither" || c === "magic") return;
     hits.push({ t: system.currentTick - t0, dmg: ev.damage, cause: c });
   });
+  let lasted = 0;
   for (let i = 0; i < 90; i++) {
     await sleep(10);
     if (!m.isValid) break;
+    lasted = i + 1;
     if (p.getComponent("minecraft:onfire")) { fire++; p.extinguishFire?.(); }
     if (p.getEffect("wither")) { wither++; p.removeEffect("wither"); }
     heal(p);
@@ -250,7 +255,7 @@ async function combat(p, id, name, want) {
   const win = [0, 0, 0];
   for (const h of hits) win[Math.min(2, Math.floor(h.t / 300))]++;
   const avg = hits.length ? hits.reduce((a, h) => a + h.dmg, 0) / hits.length : 0;
-  report(null, `${name} fight`, `hits per 15 s ${win.join("/")}, avg ${avg.toFixed(1)} dmg, causes ${[...new Set(hits.map((h) => h.cause))].join(",")}, fire ${fire}, wither ${wither}`);
+  report(null, `${name} fight`, `lasted ${lasted / 2} s, hits per 15 s ${win.join("/")}, avg ${avg.toFixed(1)} dmg, causes ${[...new Set(hits.map((h) => h.cause))].join(",")}, fire ${fire}, wither ${wither}`);
   report(win[2] > 0 && win[1] > 0, `${name} keeps attacking for 45 s`, `hits per 15 s ${win.join("/")}`);
   report(avg >= want.dmg, `${name} hits hard enough`, `avg ${avg.toFixed(1)} >= ${want.dmg}`);
   if (want.fire) report(fire > 0, `${name} sets you on fire`, `${fire} half-seconds burning`);
@@ -319,11 +324,33 @@ async function chase(p, id, name, at) {
 // Joshua (Dec 10): "what if they are not using stone?" Hits to kill each Keeper with
 // every sword tier. They must stay beatable with the starter stone sword and still
 // take a real fight with netherite (Keepers wear Protection IV netherite).
-const TIERS = ["wooden", "stone", "iron", "diamond", "netherite"];
+// Joshua (Dec 10): "try hitting mobs with different level weapons, the ones we made".
+// [label, item, enchantments]
+const WEAPONS = [
+  ["fist", null],
+  ["wooden", "minecraft:wooden_sword"], ["stone", "minecraft:stone_sword"], ["iron", "minecraft:iron_sword"],
+  ["diamond", "minecraft:diamond_sword"], ["netherite", "minecraft:netherite_sword"],
+  ["iron axe", "minecraft:iron_axe"], ["netherite axe", "minecraft:netherite_axe"],
+  ["Keeper Blade", "soulkeepers:keeper_blade"],
+  ["diamond Sharp III", "minecraft:diamond_sword", { sharpness: 3 }],
+  ["netherite Sharp V", "minecraft:netherite_sword", { sharpness: 5 }],
+  ["netherite Smite V", "minecraft:netherite_sword", { smite: 5 }],
+  ["Keeper Blade Sharp V", "soulkeepers:keeper_blade", { sharpness: 5 }],
+];
+const TIERS = WEAPONS.map((w) => w[0]);
+function weapon(label) {
+  const [, id, ench] = WEAPONS.find((w) => w[0] === label);
+  if (!id) return undefined;
+  const stack = new ItemStack(id, 1);
+  for (const [e, level] of Object.entries(ench ?? {})) stack.getComponent("minecraft:enchantable").addEnchantment({ type: new EnchantmentType(e), level });
+  return stack;
+}
 async function hitsToKill(p, id, sword) {
   p.teleport(CONFIG.spawn); await sleep(5);
   clearMobs(); toughen(p);
-  hold(p, `minecraft:${sword}_sword`);
+  const c = p.getComponent("minecraft:inventory").container;
+  c.setItem(0, weapon(sword));
+  p.selectedSlotIndex = 0;
   const m = spawnNear(p, id, 2, 0);
   let hits = 0;
   for (; hits < 60 && m.isValid && health(m)?.currentValue > 0; hits++) {
@@ -335,7 +362,7 @@ async function hitsToKill(p, id, sword) {
   }
   const dead = !m.isValid || health(m).currentValue <= 0;
   if (m.isValid) m.remove();
-  return dead ? hits : 99;
+  return dead ? hits : ">60";
 }
 async function gearTiers(p, id, name) {
   const out = {};
@@ -344,6 +371,7 @@ async function gearTiers(p, id, name) {
   p.removeEffect("resistance");
   for (const e of dim().getEntities({ type: "minecraft:item", location: p.location, maxDistance: 12 })) e.remove();
   const line = TIERS.map((t) => `${t} ${out[t]}`).join(", ");
+  report(null, `${name} hits to kill`, line);
   report(out.stone <= 16 && out.wooden <= 24, `${name} beatable with starter gear`, line);
   report(out.netherite >= 4, `${name} still a fight with netherite`, line);
 }

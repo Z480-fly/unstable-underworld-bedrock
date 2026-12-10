@@ -14,8 +14,8 @@
         ]
       },
       "minecraft:collision_box": {
-        "width": 0.5,
-        "height": 0.5
+        "width": 0.3125,
+        "height": 0.3125
       },
       "minecraft:projectile": {
         "on_hit": {
@@ -42,7 +42,7 @@
         "anchor": 1,
         "offset": [
           0,
-          -0.5,
+          0,
           0
         ],
         "should_bounce": false,

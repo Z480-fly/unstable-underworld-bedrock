@@ -76,7 +76,7 @@
       "minecraft:behavior.ranged_attack": {
         "priority": 3,
         "burst_shots": 3,
-        "burst_interval": 0.3,
+        "burst_interval": 0.5,
         "attack_radius": 20.0,
         "target_in_sight_time": 0.3,
         "speed_multiplier": 1.0,
