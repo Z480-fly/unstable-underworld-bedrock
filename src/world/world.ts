@@ -135,6 +135,8 @@ export class World {
    * builder writes under each chunk's BlockEntity key.
    */
   readonly chests: ChestBlockEntity[] = [];
+  /** Per-chunk biome overrides ("cx,cz" -> Bedrock biome id); unset chunks use the default. */
+  readonly chunkBiomes = new Map<string, number>();
 
   chunk(cx: number, cz: number): ChunkBuffer | undefined {
     if (cx < -(CHUNKS_X >> 1) || cx > CHUNKS_X - 1 - (CHUNKS_X >> 1)) return undefined;
