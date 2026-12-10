@@ -101,6 +101,10 @@ async function checkpoints(p) {
   const sign = dim().getBlock(br.sign);
   const text = sign?.getComponent("minecraft:sign")?.getText() ?? "";
   report(text.includes("The Breach"), "checkpoint sign written", `${sign?.typeId}: ${text.replace(/\n/g, " / ")}`);
+  const post = br.post && dim().getBlock(br.post);
+  const ptext = post?.getComponent("minecraft:sign")?.getText() ?? "";
+  report(ptext.includes("Veil Castle") && /[<>^v]/.test(ptext) && ptext.split("\n").length === 4,
+    "signpost points the way to the Veil Castle and 3 nearby landmarks", `${post?.typeId}: ${ptext.replace(/\n/g, " / ")}`);
   p.teleport(CONFIG.spawn);
   await sleep(20);
   p.runCommand(`scriptevent uw:travel ${br.label}`);
