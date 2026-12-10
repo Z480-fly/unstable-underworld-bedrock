@@ -22,6 +22,14 @@ const fmt = (p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`;
 const inBox = (l, b) => l.x >= b.x1 && l.x < b.x2 + 1 && l.y >= b.y1 && l.y < b.y2 + 1 && l.z >= b.z1 && l.z < b.z2 + 1;
 const health = (e) => e.getComponent("minecraft:health");
 function heal(p) { const h = health(p); h.setCurrentValue(h.effectiveMax); }
+// Normal-difficulty Keepers can two-shot a bare player, and a dead sim player fails
+// every check after it. Extra hearts keep it alive while hits are still measured.
+function toughen(p) {
+  if (!p.isValid) return;
+  try { if (health(p).currentValue <= 0) p.respawn(); } catch {}
+  p.addEffect("health_boost", 20 * 120, { amplifier: 9, showParticles: false });
+  heal(p);
+}
 function clearMobs() {
   for (const e of dim().getEntities({ location: CONFIG.spawn, maxDistance: 40 })) {
     if (e.typeId !== "minecraft:player") try { e.remove(); } catch {}
@@ -69,7 +77,7 @@ async function rules() {
   report(g.doTileDrops === true, "rule doTileDrops", String(g.doTileDrops));
   report(g.keepInventory === false, "rule keepInventory off", String(g.keepInventory));
   report(g.doMobSpawning === true, "rule doMobSpawning", String(g.doMobSpawning));
-  report(String(world.getDifficulty()).toLowerCase() !== "peaceful", "difficulty not peaceful", String(world.getDifficulty()));
+  report(String(world.getDifficulty()).toLowerCase() === "normal", "difficulty is Normal", String(world.getDifficulty()));
 }
 
 async function join(p) {
@@ -178,7 +186,7 @@ function spawnNear(p, id, dx, dz) {
 }
 
 async function mobMoves(p, id, name) {
-  clearMobs(); heal(p);
+  clearMobs(); toughen(p);
   const m = spawnNear(p, id, 10, 0);
   const start = { ...m.location };
   const hp0 = health(p).currentValue;
@@ -209,6 +217,162 @@ async function mobMoves(p, id, name) {
   if (m.isValid) m.remove();
 }
 
+
+// Joshua (Dec 9): "they stop hitting me after a while", zombies "don't do anything",
+// blazes "suck", skeletons lost their fire bows. A 45 s fight against one Keeper:
+// the player sidesteps every 5 s like a real player would, and is healed each
+// half-second so the fight never ends early. Counts real hits (not fire ticks),
+// the damage per hit, and whether the hit sets you on fire / withers you.
+async function combat(p, id, name, want) {
+  clearMobs(); toughen(p);
+  for (const e of p.getEffects()) p.removeEffect(e.typeId);
+  p.extinguishFire?.();
+  const base = { ...p.location };
+  const m = spawnNear(p, id, 8, 0);
+  const hits = [];
+  let fire = 0, wither = 0;
+  const t0 = system.currentTick;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    const c = String(ev.damageSource.cause);
+    if (c === "fireTick" || c === "fire" || c === "wither" || c === "magic") return;
+    hits.push({ t: system.currentTick - t0, dmg: ev.damage, cause: c });
+  });
+  for (let i = 0; i < 90; i++) {
+    await sleep(10);
+    if (!m.isValid) break;
+    if (p.getComponent("minecraft:onfire")) { fire++; p.extinguishFire?.(); }
+    if (p.getEffect("wither")) { wither++; p.removeEffect("wither"); }
+    heal(p);
+    if (i % 10 === 9) p.teleport({ x: base.x + ((i / 10) % 2 ? 3 : -3), y: base.y, z: base.z + ((i / 10) % 3) - 1 });
+  }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  const win = [0, 0, 0];
+  for (const h of hits) win[Math.min(2, Math.floor(h.t / 300))]++;
+  const avg = hits.length ? hits.reduce((a, h) => a + h.dmg, 0) / hits.length : 0;
+  report(null, `${name} fight`, `hits per 15 s ${win.join("/")}, avg ${avg.toFixed(1)} dmg, causes ${[...new Set(hits.map((h) => h.cause))].join(",")}, fire ${fire}, wither ${wither}`);
+  report(win[2] > 0 && win[1] > 0, `${name} keeps attacking for 45 s`, `hits per 15 s ${win.join("/")}`);
+  report(avg >= want.dmg, `${name} hits hard enough`, `avg ${avg.toFixed(1)} >= ${want.dmg}`);
+  if (want.fire) report(fire > 0, `${name} sets you on fire`, `${fire} half-seconds burning`);
+  if (want.wither) report(wither > 0, `${name} withers you`, `${wither} half-seconds withered`);
+  if (m.isValid) m.remove();
+  p.teleport(base);
+}
+
+
+// Joshua (Dec 10): "they stop hitting me after a while". Out in real Underworld
+// terrain (not the flat meadow), the player backs off 18 blocks at a walk and
+// waits. The Keeper has to keep its target, follow, and land hits again.
+async function chase(p, id, name, at) {
+  const o = dim();
+  o.runCommand(`tickingarea add circle ${at.x} ${at.y} ${at.z} 3 smoke_chase true`);
+  await sleep(60);
+  const tidy = (keep) => { for (const e of o.getEntities({ location: at, maxDistance: 60 })) if (e.typeId !== "minecraft:player" && e.id !== keep && e.typeId !== "minecraft:xp_orb") try { e.remove(); } catch {} };
+  const groundAt = (x, z, y) => { const g = groundBelow(Math.floor(x), Math.floor(z), Math.floor(y) + 6); return g === undefined ? undefined : g + 1; };
+  const y0 = groundAt(at.x, at.z, at.y) ?? at.y;
+  const path = [];
+  { let x = at.x + 0.5, z = at.z + 0.5, y = y0, last = [0, 0];
+    const dirs = [[-1, 0], [0, 1], [0, -1], [1, 0]];
+    for (let step = 0; step < 18; step++) {
+      for (const [dx, dz] of dirs) {
+        if (dx === -last[0] && dz === -last[1]) continue;
+        const ny = groundAt(x + dx, z + dz, y);
+        if (ny !== undefined && Math.abs(ny - y) <= 1) { x += dx; z += dz; y = ny; last = [dx, dz]; break; }
+      }
+      path.push({ x, y, z });
+    } }
+  p.teleport({ x: at.x + 0.5, y: y0, z: at.z + 0.5 });
+  toughen(p);
+  await sleep(20);
+  tidy();
+  const m = spawnNear(p, id, 6, 0);
+  let hitsNear = 0, hitsAfter = 0, phase = 0;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    const c = String(ev.damageSource.cause);
+    if (c === "fireTick" || c === "fire" || c === "wither") return;
+    if (phase === 0) hitsNear++; else if (phase === 2) hitsAfter++;
+  });
+  for (let i = 0; i < 16; i++) { await sleep(10); tidy(m.id); heal(p); }
+  // walk away 18 blocks at 2 blocks a second, along the ground (path planned up front)
+  phase = 1;
+  for (const step of path) { p.teleport(step); await sleep(10); tidy(m.id); heal(p); }
+  const away = { ...p.location };
+  phase = 2;
+  let closest = 99, tgt = "none";
+  for (let i = 0; i < 40; i++) {
+    await sleep(10); tidy(m.id); heal(p);
+    if (!m.isValid) break;
+    closest = Math.min(closest, d(m.location, p.location));
+    try { if (m.target) tgt = m.target.typeId; } catch {}
+  }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  report(null, `${name} chase`, `at ${fmt(at)}, walked to ${fmt(away)}; hits before ${hitsNear}, after ${hitsAfter}; closest ${closest.toFixed(1)}; target ${tgt}`);
+  report(hitsAfter > 0, `${name} follows and keeps attacking`, `${hitsAfter} hits in 20 s after you back off 18 blocks`);
+  if (m.isValid) m.remove();
+  o.runCommand("tickingarea remove smoke_chase");
+  p.teleport(CONFIG.spawn);
+  await sleep(40);
+}
+
+
+// Joshua (Dec 10): "what if they are not using stone?" Hits to kill each Keeper with
+// every sword tier. They must stay beatable with the starter stone sword and still
+// take a real fight with netherite (Keepers wear Protection IV netherite).
+const TIERS = ["wooden", "stone", "iron", "diamond", "netherite"];
+async function hitsToKill(p, id, sword) {
+  p.teleport(CONFIG.spawn); await sleep(5);
+  clearMobs(); toughen(p);
+  hold(p, `minecraft:${sword}_sword`);
+  const m = spawnNear(p, id, 2, 0);
+  let hits = 0;
+  for (; hits < 60 && m.isValid && health(m)?.currentValue > 0; hits++) {
+    p.lookAtEntity(m);
+    if (d(p.location, m.location) > 3) p.teleport({ x: m.location.x - 1.5, y: m.location.y, z: m.location.z });
+    p.attackEntity(m);
+    await sleep(13);
+    heal(p);
+  }
+  const dead = !m.isValid || health(m).currentValue <= 0;
+  if (m.isValid) m.remove();
+  return dead ? hits : 99;
+}
+async function gearTiers(p, id, name) {
+  const out = {};
+  p.addEffect("resistance", 20 * 120, { amplifier: 4, showParticles: false });
+  for (const t of TIERS) out[t] = await hitsToKill(p, id, t);
+  p.removeEffect("resistance");
+  for (const e of dim().getEntities({ type: "minecraft:item", location: p.location, maxDistance: 12 })) e.remove();
+  const line = TIERS.map((t) => `${t} ${out[t]}`).join(", ");
+  report(out.stone <= 16 && out.wooden <= 24, `${name} beatable with starter gear`, line);
+  report(out.netherite >= 4, `${name} still a fight with netherite`, line);
+}
+
+// The same fight in full diamond armor: hits hurt less, but fire and wither get
+// through armor, so 30 s next to a Keeper must still cost real hearts.
+async function armoredFight(p, id, name) {
+  const eq = p.getComponent("minecraft:equippable");
+  const slots = { Head: "helmet", Chest: "chestplate", Legs: "leggings", Feet: "boots" };
+  for (const [slot, piece] of Object.entries(slots)) eq.setEquipment(slot, new ItemStack(`minecraft:diamond_${piece}`, 1));
+  p.teleport(CONFIG.spawn); await sleep(5);
+  clearMobs(); toughen(p);
+  const m = spawnNear(p, id, 8, 0);
+  const dmg = [];
+  let total = 0;
+  const onHurt = world.afterEvents.entityHurt.subscribe((ev) => {
+    if (ev.hurtEntity.id !== p.id || ev.damage <= 0) return;
+    total += ev.damage;
+    const c = String(ev.damageSource.cause);
+    if (c !== "fireTick" && c !== "fire" && c !== "wither") dmg.push(ev.damage);
+  });
+  for (let i = 0; i < 60; i++) { await sleep(10); heal(p); if (i % 10 === 9) p.teleport({ x: CONFIG.spawn.x + ((i / 10) % 2 ? 2 : -2), y: CONFIG.spawn.y, z: CONFIG.spawn.z }); }
+  world.afterEvents.entityHurt.unsubscribe(onHurt);
+  if (m.isValid) m.remove();
+  for (const slot of Object.keys(slots)) eq.setEquipment(slot, undefined);
+  const avg = dmg.length ? dmg.reduce((a, b) => a + b, 0) / dmg.length : 0;
+  report(dmg.length > 0 && total >= 10, `${name} still hurts in diamond armor`, `${dmg.length} hits, avg ${avg.toFixed(1)} per hit, ${total.toFixed(0)} damage in 30 s with fire/wither`);
+}
+
 async function killAndLoot(p, id, name) {
   clearMobs(); heal(p);
   hold(p, "minecraft:stone_sword");
@@ -233,6 +397,23 @@ async function killAndLoot(p, id, name) {
   report(drops.length > 0, `${name} drops loot`, `${drops.join(",") || "nothing"}; xp orbs ${xp}`);
   for (const e of dim().getEntities({ type: "minecraft:item", location: where, maxDistance: 6 })) e.remove();
   p.removeEffect("resistance");
+}
+
+
+// Joshua (Dec 10): traders should sell armor, weapons, enchanted books and rare books.
+// Roll every trade's item once and check that the enchanted ones really carry enchantments.
+async function tradeGoods(p) {
+  clearMobs();
+  const at = { x: CONFIG.spawn.x + 4, y: CONFIG.spawn.y + 1, z: CONFIG.spawn.z };
+  dim().runCommand(`loot spawn ${at.x} ${at.y} ${at.z} loot "smoke/trades"`);
+  await sleep(10);
+  const items = dim().getEntities({ type: "minecraft:item", location: at, maxDistance: 4 }).map((e) => e.getComponent("minecraft:item").itemStack);
+  const want = items.filter((s) => /enchanted_book|helmet|chestplate|leggings|boots|sword|axe|bow|pickaxe/.test(s.typeId) && !/keeper_/.test(s.typeId));
+  const enchanted = want.filter((s) => { try { return s.getComponent("minecraft:enchantable")?.getEnchantments().length > 0; } catch { return false; } });
+  const sample = enchanted.slice(0, 6).map((s) => `${s.typeId.replace("minecraft:", "")}(${s.getComponent("minecraft:enchantable").getEnchantments().map((e) => `${e.type.id}${e.level}`).join("+")})`);
+  report(items.length === CONFIG.tradeCount, "every Keeper trade item exists", `${items.length}/${CONFIG.tradeCount}`);
+  report(want.length > 0 && enchanted.length === want.length, "trade gear and books come enchanted", `${enchanted.length}/${want.length}: ${sample.join(", ")}`);
+  for (const e of dim().getEntities({ type: "minecraft:item", location: at, maxDistance: 6 })) e.remove();
 }
 
 async function trader(p) {
@@ -397,6 +578,8 @@ async function farlands(p) {
 async function run() {
   const o = dim();
   const s = CONFIG.spawn;
+  report(null, "weather", world.getDimension("overworld").getWeather?.() ?? "?");
+  o.runCommand("weather clear"); // rain puts out fire, which hides the fire-on-hit checks
   o.runCommand(`tickingarea add circle ${s.x} ${s.y} ${s.z} 4 smoke_spawn true`);
   const w = CONFIG.wing;
   o.runCommand(`tickingarea add ${w.x1} 0 ${w.z1} ${w.x2} 0 ${w.z2} smoke_wing true`);
@@ -410,10 +593,24 @@ async function run() {
   await guard("bruiser moves", () => mobMoves(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
   await guard("archer moves", () => mobMoves(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
   await guard("blaze moves", () => mobMoves(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("bruiser fight", () => combat(p, "soulkeepers:soul_keeper_zombie", "Bruiser", { dmg: 6, fire: true }));
+  await guard("archer fight", () => combat(p, "soulkeepers:soul_keeper_skeleton", "Archer", { dmg: 4, fire: true }));
+  await guard("blaze fight", () => combat(p, "soulkeepers:ashen_blaze", "Ashen Blaze", { dmg: 4, wither: true }));
+  const arena = CONFIG.posts.find((q) => q.id === "ruins_floor") ?? CONFIG.posts.find((q) => q.kind === "z");
+  await guard("bruiser chase", () => chase(p, "soulkeepers:soul_keeper_zombie", "Bruiser", arena));
+  await guard("archer chase", () => chase(p, "soulkeepers:soul_keeper_skeleton", "Archer", arena));
+  await guard("blaze chase", () => chase(p, "soulkeepers:ashen_blaze", "Ashen Blaze", arena));
+  await guard("bruiser tiers", () => gearTiers(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer tiers", () => gearTiers(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze tiers", () => gearTiers(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
+  await guard("bruiser armor", () => armoredFight(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
+  await guard("archer armor", () => armoredFight(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
+  await guard("blaze armor", () => armoredFight(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
   await guard("bruiser loot", () => killAndLoot(p, "soulkeepers:soul_keeper_zombie", "Bruiser"));
   await guard("archer loot", () => killAndLoot(p, "soulkeepers:soul_keeper_skeleton", "Archer"));
   await guard("blaze loot", () => killAndLoot(p, "soulkeepers:ashen_blaze", "Ashen Blaze"));
   await guard("trader", () => trader(p));
+  await guard("trade goods", () => tradeGoods(p));
   await guard("landmark post", () => landmarkPost(p));
   await guard("checkpoints", () => checkpoints(p));
   await guard("farlands", () => farlands(p));

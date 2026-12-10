@@ -21,7 +21,7 @@
       },
       "minecraft:collision_box": {
         "width": 0.7,
-        "height": 2.6
+        "height": 1.95
       },
       "minecraft:pushable": {
         "is_pushable": true,
@@ -40,13 +40,15 @@
         "priority": 0
       },
       "minecraft:behavior.hurt_by_target": {
-        "priority": 1
+        "priority": 1,
+        "alert_same_type": false,
+        "hurt_owner": false
       },
       "minecraft:behavior.nearest_attackable_target": {
         "priority": 2,
         "must_see": true,
         "must_reach": false,
-        "within_radius": 16.0,
+        "within_radius": 32.0,
         "entity_types": [
           {
             "filters": {
@@ -54,9 +56,13 @@
               "subject": "other",
               "value": "player"
             },
-            "max_dist": 24
+            "max_dist": 32
           }
-        ]
+        ],
+        "must_see_forget_duration": 15.0,
+        "reselect_targets": true,
+        "scan_interval": 10,
+        "attack_interval": 0
       },
       "minecraft:behavior.look_at_player": {
         "priority": 7,
@@ -69,9 +75,9 @@
       },
       "minecraft:behavior.ranged_attack": {
         "priority": 3,
-        "attack_interval_min": 1.5,
-        "attack_interval_max": 3.0,
-        "attack_radius": 16.0,
+        "attack_interval_min": 1.2,
+        "attack_interval_max": 2.2,
+        "attack_radius": 20.0,
         "speed_multiplier": 1.0
       },
       "minecraft:behavior.random_stroll": {
@@ -110,7 +116,11 @@
         "can_path_over_water": true,
         "can_swim": true,
         "can_pass_doors": true,
-        "can_open_doors": true
+        "can_open_doors": true,
+        "avoid_damage_blocks": true,
+        "can_break_doors": false,
+        "can_walk": true,
+        "can_jump": true
       },
       "minecraft:movement.basic": {},
       "minecraft:jump.static": {},
@@ -124,6 +134,10 @@
       },
       "minecraft:behavior.random_look_around": {
         "priority": 8
+      },
+      "minecraft:follow_range": {
+        "value": 40,
+        "max": 40
       }
     }
   }
