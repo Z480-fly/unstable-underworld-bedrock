@@ -363,6 +363,15 @@ async function farlands(p) {
   await sleep(20 * 6);
   const atSpawn = countNear("minecraft:tnt", CONFIG.spawn, 40);
   report(atSpawn === 0, "spawn is protected from strikes", `${atSpawn} TNT at spawn`);
+  // A player's home (their bed / spawn point) is protected too.
+  const home = { x: t.x + 30, y: t.y, z: t.z + 30 };
+  p.setSpawnPoint({ dimension: dim(), ...home });
+  await sleep(20 * 9);
+  p.runCommand(`scriptevent orbital:farlands fire tnt ${home.x} ${home.z}`);
+  await sleep(20 * 6);
+  const atHome = countNear("minecraft:tnt", home, 40);
+  report(atHome === 0, "a player's home is protected from strikes", `${atHome} TNT at the home`);
+  p.setSpawnPoint(undefined);
   // Home again.
   p.teleport({ x: F.homePad.x + 0.5, y: F.homePad.y + 1, z: F.homePad.z + 0.5 });
   await sleep(30);

@@ -1,5 +1,5 @@
 // Shared helpers: the chat prefix, locking a strike target, and the map's protected zones.
-import { system } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { setTarget } from "./store.js";
 import { PROTECTED_ZONES } from "./farlands_config.js";
 import { BASE_ZONE } from "./farlands_layout.js";
@@ -62,6 +62,57 @@ export function lockTarget(dimension, loc) {
   return { target, keptLoaded: true };
 }
 
+// -- players' homes ------------------------------------------------------------------
+
+/**
+ * Every bed a player has slept in (their spawn point) is a home, and no strike
+ * may land within HOME_RADIUS of it, so nobody loses a house they built to a
+ * friend's orbital strike. Saved in the world, up to MAX_HOMES of them.
+ */
+const HOMES = "orbital:homes";
+export const HOME_RADIUS = 64;
+const MAX_HOMES = 64;
+
+export function getHomes() {
+  try {
+    const v = world.getDynamicProperty(HOMES);
+    return typeof v === "string" ? JSON.parse(v) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberHome(name, loc) {
+  const homes = getHomes();
+  const p = { name, dim: loc.dim, x: Math.floor(loc.x), z: Math.floor(loc.z) };
+  if (homes.some((h) => h.dim === p.dim && Math.hypot(h.x - p.x, h.z - p.z) < 8)) return false;
+  homes.push(p);
+  while (homes.length > MAX_HOMES) homes.shift();
+  try {
+    world.setDynamicProperty(HOMES, JSON.stringify(homes));
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+system.runInterval(() => {
+  let players = [];
+  try {
+    players = world.getPlayers();
+  } catch {
+    return;
+  }
+  for (const pl of players) {
+    try {
+      const sp = pl.getSpawnPoint();
+      if (sp) rememberHome(pl.name, { dim: sp.dimension.id, x: sp.x, z: sp.z });
+    } catch {
+      // no spawn point yet
+    }
+  }
+}, 100);
+
 /**
  * Why `target` may not be hit, or undefined if it may. The map's spawn, the
  * Veil Castle, Purgatory and the Farlands base itself are protected, so a
@@ -75,6 +126,9 @@ export function protectedReason(target) {
       ? target.x >= z.box.minX - (z.margin ?? 0) && target.x <= z.box.maxX + (z.margin ?? 0) && target.z >= z.box.minZ - (z.margin ?? 0) && target.z <= z.box.maxZ + (z.margin ?? 0)
       : Math.hypot(target.x - z.x, target.z - z.z) <= z.radius;
     if (inside) return `${z.name} is a protected zone: pick a target somewhere else`;
+  }
+  for (const h of getHomes()) {
+    if (h.dim === target.dim && Math.hypot(target.x - h.x, target.z - h.z) <= HOME_RADIUS) return `that's next to ${h.name}'s home (their bed): homes are protected`;
   }
   return undefined;
 }
