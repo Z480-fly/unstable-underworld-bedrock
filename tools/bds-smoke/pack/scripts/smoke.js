@@ -538,6 +538,44 @@ async function purgatory(p) {
   report(p.hasTag("uw_prisoner") && d(p.location, jail) < 1.5, "no map travel out of Purgatory", fmt(p.location));
 }
 
+
+// --- Joshua's redstone machines in the Undercroft ---------------------------------
+function snapshot(b) {
+  const out = [];
+  for (let y = b.y - 2; y <= b.top + 1; y++) for (let z = b.z1; z <= b.z2; z++) for (let x = b.x1; x <= b.x2; x++) {
+    const bl = dim().getBlock({ x, y, z });
+    out.push(bl ? bl.typeId + JSON.stringify(bl.permutation.getAllStates()) : "?");
+  }
+  return out;
+}
+async function machines(p) {
+  for (const a of ["smoke_cp", "smoke_vault", "smoke_cache", "smoke_post", "smoke_uw"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
+  dim().runCommand("tickingarea add -193 0 99 -129 45 167 smoke_machines true");
+  await sleep(160);
+  for (const m of CONFIG.machines) {
+    let ok = 0;
+    const missing = [];
+    for (const [x, y, z, name] of m.blocks) {
+      const t = dim().getBlock({ x, y, z })?.typeId;
+      if (t === name) ok++; else if (missing.length < 3) missing.push(`${name}@${x},${y},${z}=${t}`);
+    }
+    report(ok === m.blocks.length, `machine ${m.id}: every block is there`, `${ok}/${m.blocks.length} ${missing.join(" ")}`);
+    // These two only move with items in them (a full shulker, a key card).
+    if (!m.trigger || ["shulker_unloader", "key_card_reader"].includes(m.id)) continue;
+    const before = snapshot(m.box);
+    const t = m.trigger;
+    p.teleport({ x: t.x + 0.5, y: t.y, z: t.z + 0.5 });
+    await sleep(10);
+    let used = false;
+    try { used = p.interactWithBlock({ x: t.x, y: t.y, z: t.z }) ?? true; } catch (e) { used = String(e); }
+    await sleep(60);
+    const after = snapshot(m.box);
+    let changed = 0;
+    for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) changed++;
+    report(changed > 1, `machine ${m.id}: its lever/button makes it move`, `${changed} blocks changed (interact ${used})`);
+  }
+}
+
 // --- Farlands base (orbital weapons) ---------------------------------------------
 
 function farlandsProgress() {
@@ -667,6 +705,7 @@ async function run() {
   await guard("checkpoints", () => checkpoints(p));
   // The city runs before the Farlands: the Farlands check fills the
   // ticking-area budget (10 per dimension) and the city then never loads.
+  await guard("machines", () => machines(p));
   await guard("ancient city", () => ancientCity(p, CONFIG.city, report));
   await guard("farlands", () => farlands(p));
   await guard("purgatory", () => purgatory(p));

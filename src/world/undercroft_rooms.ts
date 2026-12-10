@@ -14,6 +14,7 @@
 import { AIR, P, stairs, type BlockState } from "./blocks.ts";
 import type { ContainerItem } from "../bedrock/block-entity.ts";
 import type { World } from "./world.ts";
+import { machineReserved } from "./castle_machines.ts";
 
 export interface RoomRect {
   x1: number;
@@ -25,8 +26,26 @@ export interface RoomRect {
 type Theme = (world: World, r: RoomRect, y: number, put: Put) => void;
 type Put = (x: number, h: number, z: number, b: BlockState) => boolean;
 
-const WALL = P.quartzBricks;
-const TRIM = P.chiseledQuartz;
+// Dec 10 restyle: Joshua found the rooms "random" (one rug pattern, blackstone
+// walls, banner strips and sea lanterns everywhere). From his reference photos:
+// stone-brick walls timbered in dark oak, warm lantern light, and every room
+// its own floor and its own one big idea.
+const WALL = P.stoneBrick;
+const TRIM = P.chiseledStoneBrick;
+const ROOM_FLOOR: Record<string, BlockState> = {
+  Armory: P.polishedAndesite,
+  Stores: P.sprucePlanks,
+  "Mess Hall": P.oakPlanks,
+  Barracks: P.sprucePlanks,
+  "Alchemy Lab": P.deepslateTiles,
+  "Map Room": P.darkOakPlanks,
+  "Sunken Garden": P.mossBlock,
+  Crypt: P.cobbledDeepslate,
+  "Hall of Eyes": P.polishedDeepslate,
+  Forge: P.blackstoneBricks,
+  "Training Yard": P.packedMud,
+  "Treasure Vault": P.blackstoneBricks,
+};
 
 function chest(world: World, put: Put, x: number, y: number, z: number, name: string, items: ContainerItem[]): void {
   if (put(x, 1, z, P.chest)) world.chests.push({ x, y: y + 1, z, items, customName: name });
@@ -75,9 +94,10 @@ const barracks: Theme = (world, r, y, put) => {
   for (let x = r.x1 + 2; x <= r.x2 - 2; x += 3) {
     for (const z of [r.z1 + 1, r.z2 - 2]) {
       for (const dz of [0, 1]) {
-        put(x, 1, z + dz, P.purpleConcrete);
+        const pillow = (z === r.z1 + 1) === (dz === 0);
+        put(x, 1, z + dz, pillow ? P.whiteWool : P.redWool);
         put(x, 2, z + dz, P.darkOakFence);
-        put(x, 3, z + dz, P.purpleConcrete);
+        put(x, 3, z + dz, pillow ? P.whiteWool : P.redWool);
       }
     }
     put(x, 1, r.z1 + 4, P.barrel);
@@ -222,8 +242,8 @@ const forge: Theme = (world, r, y, put) => {
   }
   for (let x = r.x1 + 3; x <= r.x2 - 3; x++) {
     const z = r.z1 + 4;
-    world.set(x, y, z, P.lava);
-    put(x, 1, z, P.glass);
+    // Only where the glass lid can go (never under a redstone machine).
+    if (put(x, 1, z, P.glass)) world.set(x, y, z, P.lava);
   }
   for (let x = r.x1 + 3; x <= r.x2 - 3; x += 4) {
     put(x, 1, r.z2 - 4, P.anvil);
@@ -271,7 +291,9 @@ const trainingYard: Theme = (world, r, y, put) => {
 export const FLOOR_THEMES: Array<{ name: string; rooms: Array<[string, Theme]> }> = [
   { name: "Keepers' Quarters", rooms: [["Armory", armory], ["Stores", stores], ["Mess Hall", messHall], ["Barracks", barracks]] },
   { name: "The Arcane Floor", rooms: [["Alchemy Lab", alchemy], ["Map Room", mapRoom], ["Sunken Garden", garden], ["Crypt", crypt]] },
-  { name: "The Treasury", rooms: [["Hall of Eyes", hallOfEyes], ["Forge", forge], ["Training Yard", trainingYard], ["Treasure Vault", treasury]] },
+  // Forge and Training Yard swapped (Dec 10): the Forge holds the 22-wide Auto
+  // Smelter, and the NE room has the stair flight running through it.
+  { name: "The Treasury", rooms: [["Hall of Eyes", hallOfEyes], ["Training Yard", trainingYard], ["Forge", forge], ["Treasure Vault", treasury]] },
 ];
 
 /**
@@ -305,17 +327,34 @@ export function fillUndercroftFloor(
     const facesZ = i < 2 ? r.z2 : r.z1; // wall on the CZ corridor
     const midZ = Math.round((r.z1 + r.z2) / 2);
     const midX = Math.round((r.x1 + r.x2) / 2);
+    const top = wallTop - y;
+    const wallBlock = (h: number, along: number): BlockState =>
+      h === top ? TRIM : along % 6 === 0 ? P.darkOakLog : WALL;
     for (let z = r.z1; z <= r.z2; z++) {
       if (Math.abs(z - midZ) <= 2 || keepClear(facesX, z)) continue;
-      for (let h = 1; h <= wallTop - y; h++) world.set(facesX, y + h, z, h === wallTop - y ? TRIM : WALL);
+      for (let h = 1; h <= top; h++) world.set(facesX, y + h, z, wallBlock(h, z));
     }
     for (let x = r.x1; x <= r.x2; x++) {
       if (Math.abs(x - midX) <= 2 || keepClear(x, facesZ)) continue;
-      for (let h = 1; h <= wallTop - y; h++) world.set(x, y + h, facesZ, h === wallTop - y ? TRIM : WALL);
+      for (let h = 1; h <= top; h++) world.set(x, y + h, facesZ, wallBlock(h, x));
     }
-    for (const [lx, lz] of [[facesX, midZ - 3], [facesX, midZ + 3], [midX - 3, facesZ], [midX + 3, facesZ]] as const) {
-      if (!keepClear(lx, lz)) world.set(lx, y + 4, lz, P.seaLantern);
-    }
+    // Doorways: dark-oak posts and lintel, a lantern hanging in the middle.
+    const doorway = (alongX: boolean, fixed: number, mid: number) => {
+      for (const d of [-3, 3]) {
+        const [x, z] = alongX ? [mid + d, fixed] : [fixed, mid + d];
+        if (keepClear(x, z)) continue;
+        for (let h = 1; h <= top; h++) world.set(x, y + h, z, P.darkOakLog);
+      }
+      for (let d = -2; d <= 2; d++) {
+        const [x, z] = alongX ? [mid + d, fixed] : [fixed, mid + d];
+        if (keepClear(x, z)) continue;
+        for (let h = 5; h <= top; h++) world.set(x, y + h, z, P.darkOakPlanks);
+      }
+      const [x, z] = alongX ? [mid, fixed] : [fixed, mid];
+      if (!keepClear(x, z)) world.set(x, y + 4, z, P.hangingLantern);
+    };
+    doorway(false, facesX, midZ);
+    doorway(true, facesZ, midX);
     // The room's interior, one in from its walls.
     const inner: RoomRect = { x1: r.x1 + 1, x2: r.x2 - 1, z1: r.z1 + 1, z2: r.z2 - 1 };
     // Keep a 3-wide lane from each doorway into the room clear of furniture.
@@ -323,6 +362,7 @@ export function fillUndercroftFloor(
       (Math.abs(z - midZ) <= 1 && Math.abs(x - facesX) <= 6) || (Math.abs(x - midX) <= 1 && Math.abs(z - facesZ) <= 6);
     const put: Put = (x, h, z, b) => {
       if (x < inner.x1 || x > inner.x2 || z < inner.z1 || z > inner.z2) return false;
+      if (machineReserved(floorIndex, x, z)) return false;
       if (keepClear(x, z) || keepClear(x + 1, z) || keepClear(x - 1, z) || keepClear(x, z + 1) || keepClear(x, z - 1)) return false;
       if (lane(x, z)) return false;
       const cur = world.get(x, y + h, z);
@@ -330,27 +370,16 @@ export function fillUndercroftFloor(
       world.set(x, y + h, z, b);
       return true;
     };
-    floor.rooms[i]![1](world, inner, y, put);
-    // Dressing every room gets, so none reads as empty: a patterned rug in
-    // the middle of the floor, and wall lamps and banners of colour round the walls.
-    const rug = [P.purpleCarpet, P.yellowCarpet, P.purpleCarpet, P.lightBlueCarpet];
-    const rx = Math.round((inner.x1 + inner.x2) / 2);
-    const rz = Math.round((inner.z1 + inner.z2) / 2);
-    for (let x = inner.x1 + 3; x <= inner.x2 - 3; x++) {
-      for (let z = inner.z1 + 3; z <= inner.z2 - 3; z++) {
-        const ring = Math.max(Math.abs(x - rx), Math.abs(z - rz));
-        put(x, 1, z, rug[ring % rug.length]!);
-      }
+    const [roomName, theme] = floor.rooms[i]!;
+    const paving = ROOM_FLOOR[roomName];
+    if (paving) {
+      for (let x = r.x1; x <= r.x2; x++) for (let z = r.z1; z <= r.z2; z++) if (!keepClear(x, z)) world.set(x, y, z, paving);
     }
-    const outer = i % 2 === 0 ? r.x1 : r.x2;
-    const back = i < 2 ? r.z1 : r.z2;
-    for (let z = inner.z1 + 1; z <= inner.z2 - 1; z += 4) {
-      world.set(outer, y + 4, z, P.seaLantern);
-      for (let h = 2; h <= 5; h++) if (z + 2 <= inner.z2) world.set(outer, y + h, z + 2, h === 5 ? P.goldBlock : i % 2 ? P.purpleConcrete : P.blueConcrete);
-    }
-    for (let x = inner.x1 + 1; x <= inner.x2 - 1; x += 4) {
-      world.set(x, y + 4, back, P.seaLantern);
-      for (let h = 2; h <= 5; h++) if (x + 2 <= inner.x2) world.set(x + 2, y + h, back, h === 5 ? P.goldBlock : i < 2 ? P.purpleConcrete : P.blueConcrete);
+    theme(world, inner, y, put);
+    // Lanterns on posts in the room's corners, so the light is warm and
+    // visible (the invisible light blocks below do the real lighting).
+    for (const [x, z] of [[inner.x1, inner.z1], [inner.x2, inner.z1], [inner.x1, inner.z2], [inner.x2, inner.z2]] as const) {
+      if (put(x, 1, z, P.darkOakFence)) put(x, 2, z, P.lantern);
     }
     // Every room lit, without a lamp in the way.
     for (let x = inner.x1 + 2; x <= inner.x2; x += 5) {

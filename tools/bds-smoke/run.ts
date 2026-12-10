@@ -60,6 +60,16 @@ const farlands = {
   homePad: fl.HOME_PAD,
   target: flLandmarks.find((l) => l.name === "The Ruins") ?? flLandmarks[0],
 };
+// Joshua's redstone machines in the Undercroft: every block, and the lever or button that runs each one.
+import MACHINE_DATA from "../../src/world/machines.json" with { type: "json" };
+import { MACHINE_PLACEMENTS, machineBox } from "../../src/world/castle_machines.ts";
+const machines = MACHINE_PLACEMENTS.map((p) => {
+  const m = (MACHINE_DATA as Array<{ id: string; blocks: Array<{ dx: number; dy: number; dz: number; name: string }> }>).find((d) => d.id === p.id)!;
+  const b = machineBox(p);
+  const at = (k: { dx: number; dy: number; dz: number }) => ({ x: p.x + k.dx, y: b.y + k.dy, z: p.z + k.dz });
+  const trig = m.blocks.find((k) => /lever|button/.test(k.name));
+  return { id: p.id, box: b, blocks: m.blocks.map((k) => [p.x + k.dx, b.y + k.dy, p.z + k.dz, k.name]), trigger: trig ? at(trig) : null };
+});
 const config = {
   spawn: { x: OVERWORLD_SPAWN.x + 0.5, y: OVERWORLD_SPAWN.y, z: OVERWORLD_SPAWN.z + 0.5 },
   cacheChest: cache ? { x: cache.x, y: cache.y, z: cache.z } : null,
@@ -71,6 +81,7 @@ const config = {
   posts,
   farlands,
   city: { ...cityReport(scene.world), plaza: CITY.plaza },
+  machines,
   only: process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(",") : null,
 };
 

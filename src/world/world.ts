@@ -135,6 +135,8 @@ export class World {
    * builder writes under each chunk's BlockEntity key.
    */
   readonly chests: ChestBlockEntity[] = [];
+  /** Block entities copied whole from another world (NBT, little endian, world coordinates). */
+  readonly rawBlockEntities: Array<{ x: number; y: number; z: number; nbt: Buffer }> = [];
   /** Per-chunk biome overrides ("cx,cz" -> Bedrock biome id); unset chunks use the default. */
   readonly chunkBiomes = new Map<string, number>();
 

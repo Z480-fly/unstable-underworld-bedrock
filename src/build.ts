@@ -374,6 +374,12 @@ async function main(): Promise<void> {
   // Chests that ship full (the keeper's caches) need their block entity
   // written alongside the block, or the game hands the player an empty chest.
   const blockEntities = serializeBlockEntitiesByChunk(world.chests);
+  // Joshua's redstone machines' block entities (hoppers, pistons, signs...).
+  for (const e of world.rawBlockEntities) {
+    const key = `${e.x >> 4},${e.z >> 4}`;
+    const cur = blockEntities.get(key);
+    blockEntities.set(key, { cx: e.x >> 4, cz: e.z >> 4, value: cur ? Buffer.concat([cur.value, e.nbt]) : e.nbt });
+  }
   for (const { cx, cz, value } of blockEntities.values()) {
     await db.put(chunkKey(cx, cz, 0, CHUNK_TAG.BlockEntity), value);
   }

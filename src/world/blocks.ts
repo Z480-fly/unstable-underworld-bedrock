@@ -319,6 +319,15 @@ export const P = {
   /** Invisible light (level 14): lights a room without a lamp in sight. */
   lightBlock: bs("minecraft:light_block_14"),
   polishedDiorite: bs("minecraft:polished_diorite"),
+  // Undercroft restyle (Dec 10): warm stone halls from Joshua's reference photos.
+  oakPlanks: bs("minecraft:oak_planks"),
+  redWool: bs("minecraft:red_wool"),
+  whiteWool: bs("minecraft:white_wool"),
+  ochreFroglight: bs("minecraft:ochre_froglight", { pillar_axis: "y" }),
+  lilyPad: bs("minecraft:waterlily"),
+  mossBlock: bs("minecraft:moss_block"),
+  mudBricks: bs("minecraft:mud_bricks"),
+  packedMud: bs("minecraft:packed_mud"),
   chiseledQuartz: bs("minecraft:chiseled_quartz_block"),
   quartzPillar: log("minecraft:quartz_pillar"),
   quartzStairs: stairs("minecraft:quartz_stairs", 0),

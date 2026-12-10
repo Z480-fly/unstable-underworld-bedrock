@@ -48,6 +48,7 @@
  *     report that the castle was standing on air.
  */
 import { P, AIR, type BlockState } from "./blocks.ts";
+import { buildCastleMachines } from "./castle_machines.ts";
 import { LANDMARKS } from "./layout.ts";
 import { hash2 } from "./noise.ts";
 import type { World } from "./world.ts";
@@ -108,10 +109,10 @@ export const UNDERCROFT = {
   ceiling: CASTLE_LEVEL - 1,
   /** The three hall floors, 14 apart, with a vault's worth of headroom each. */
   floors: [33, 19, 5],
-  /** Floor-to-springing height of a hall. */
-  height: 8,
+  /** Floor-to-springing height of a hall (11 since Dec 10: Joshua's redstone machines are up to 10 tall). */
+  height: 11,
   /** How far the vault rises above the springing, over the centre of the floor. */
-  rise: 4,
+  rise: 2,
   /** How far the rock has to be cut for the whole thing. */
   floorOfExcavation: 4,
   /** The portal chamber is the middle of the deepest hall, this many blocks out. */
@@ -205,35 +206,24 @@ function shell(world: World): void {
   }
 }
 
-/** One hall floor: slab, laid pattern, carpet axes, and an eye at each end. */
-function hallFloor(world: World, y: number, seed: number): void {
+/**
+ * One hall floor (Dec 10 restyle from Joshua's reference photos: warm stone
+ * halls, not quartz and glass): stone-brick paving, a deepslate-tile path down
+ * both corridors with a red runner and glowing floor tiles along it.
+ */
+function hallFloor(world: World, y: number, _seed: number): void {
   for (let z = z1 + 1; z <= z2 - 1; z++) {
     for (let x = x1 + 1; x <= x2 - 1; x++) {
-      const edge = x === x1 + 1 || x === x2 - 1 || z === z1 + 1 || z === z2 - 1;
-      const onAxis = Math.abs(x - CX) <= 2 || Math.abs(z - CZ) <= 2;
-      world.set(
-        x,
-        y,
-        z,
-        edge
-          ? WARM_TRIM
-          : onAxis
-            ? Math.abs(x - CX) === 2 || Math.abs(z - CZ) === 2
-              ? CARPET_EDGE
-              : CARPET
-            : (x + z) % 2 === 0
-              ? PALE
-              : PALE_PLAIN,
-      );
-    }
-  }
-  // A ring of glass in the floor at the half-way mark, so each hall has a
-  // centre as well as an axis.
-  for (let dz = -9; dz <= 9; dz++) {
-    for (let dx = -9; dx <= 9; dx++) {
-      const d = Math.hypot(dx, dz);
-      if (d > 9.2 || d < 6.4) continue;
-      world.set(CX + dx, y, CZ + dz, mosaicCell(CX + dx, y, CZ + dz, seed));
+      const ax = Math.abs(x - CX);
+      const az = Math.abs(z - CZ);
+      const onAxis = ax <= 2 || az <= 2;
+      let b: BlockState = (x * 7 + z * 13) % 11 === 0 ? P.crackedStoneBrick : P.stoneBrick;
+      if (onAxis) {
+        const across = ax <= 2 && az <= 2 ? 0 : ax <= 2 ? ax : az;
+        const along = ax <= 2 ? z : x;
+        b = across === 2 ? (along % 5 === 0 ? P.ochreFroglight : P.deepslateTiles) : P.polishedDeepslate;
+      }
+      world.set(x, y, z, b);
     }
   }
 }
@@ -253,30 +243,18 @@ function hallFloor(world: World, y: number, seed: number): void {
  * unclipped vault goes straight through it.
  */
 function hallShell(world: World, y: number, height: number, rise: number): void {
-  // Piers, two deep, every 10 blocks.
-  for (const px of [CX - 26, CX - 9, CX + 9, CX + 26]) {
-    for (let z = z1 + 6; z <= z2 - 6; z += 10) {
-      for (let h = 1; h <= height - 2; h++) {
-        world.set(px, y + h, z, h === 1 || h === height - 2 ? WARM_TRIM : h % 5 === 0 ? WARM : PALE);
-      }
-      world.set(px, y + height - 2, z, P.seaLantern);
-    }
-  }
-  // The vault: solid fill from the springing, rising toward the centre.
+  // (No free-standing piers: every part of a hall is a room now.)
+  // The vault: stone brick, highest down the middle, with dark-oak beams across
+  // it every five blocks (the timbered vaults in the reference photos).
   for (let z = z1; z <= z2; z++) {
     for (let x = x1; x <= x2; x++) {
       const over = rise - Math.abs(x - CX);
       const top = Math.min(y + height + Math.max(0, over), UNDERCROFT.ceiling);
+      const beam = (z - z1) % 5 === 0;
       for (let yy = y + height; yy <= top; yy++) {
-        const rafter = (x + z) % 4 === 0;
-        world.set(x, yy, z, rafter ? WARM : ROOF_LIGHT);
+        world.set(x, yy, z, yy === y + height && beam ? P.darkOakLog : P.stoneBrick);
       }
-      // The mandala, in the vault's own surface, as the surface hall does it.
-      const d = Math.hypot((x - CX) / 22, (z - CZ) / 22) * 22;
-      if (d > 22) continue;
-      const ring = d < 5 ? P.blackGlass : d < 10 ? P.greenGlass : d < 15 ? P.cyanGlass : P.whiteGlass;
-      const spoke = Math.floor((Math.atan2(z - CZ, x - CX) + Math.PI) / (Math.PI / 8)) % 2;
-      world.set(x, top, z, spoke === 0 && d > 5 ? WARM : ring);
+      if (beam && top > y + height) world.set(x, y + height, z, P.darkOakPlanks);
     }
   }
 }
@@ -284,18 +262,14 @@ function hallShell(world: World, y: number, height: number, rise: number): void 
 /** Chandeliers on chains, hung from the crown of the vault. */
 function chandeliers(world: World, y: number, top: number, zs: number[]): void {
   for (const z of zs) {
-    world.set(CX, top, z, P.chain);
-    for (let i = 1; i <= 3; i++) world.set(CX, top - i, z, P.chain);
-    world.disc(CX, z, 2, top - 4, WARM_TRIM);
-    world.set(CX, top - 5, z, P.glowstone);
-    for (const [dx, dz] of [
-      [2, 0],
-      [-2, 0],
-      [0, 2],
-      [0, -2],
-    ] as const) {
-      world.set(CX + dx, top - 4, z + dz, P.seaLantern);
+    for (let i = 0; i <= 2; i++) world.set(CX, top - i, z, P.chain);
+    world.set(CX, top - 3, z, P.darkOakPlanks);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      world.set(CX + dx, top - 3, z + dz, P.darkOakSlab);
+      world.set(CX + dx * 2, top - 3, z + dz * 2, P.darkOakFence);
+      world.set(CX + dx * 2, top - 4, z + dz * 2, P.hangingLantern);
     }
+    world.set(CX, top - 4, z, P.hangingLantern);
   }
 }
 
@@ -366,15 +340,12 @@ function descent(
     for (let w = -half; w <= half; w++) {
       const block =
         Math.abs(w) === half
-          ? WARM_TRIM
+          ? P.chiseledStoneBrick
           : opts.carpet && w === 0
-            ? CARPET
-            : (w + i) % 2 === 0
-              ? PALE
-              : PALE_PLAIN;
+            ? P.polishedDeepslate
+            : P.stoneBrick;
       world.set(runX + w, y, z, block);
     }
-    if (i % 4 === 0) world.set(runX, y + 2, z, P.seaLantern);
     // Headroom above this tread, up to and including the floor the flight
     // starts from: that course is the lid over every step after the first.
     for (let w = -half; w <= half; w++) {
@@ -394,7 +365,7 @@ function descent(
     [runX - 2, zStart + dir * (drop + 1), yBottom],
   ] as const) {
     for (let h = 1; h <= 4; h++) world.set(x, y + h, z, P.darkOakLog);
-    world.set(x, y + 5, z, P.seaLantern);
+    world.set(x, y + 5, z, P.lantern);
   }
 }
 
@@ -574,7 +545,7 @@ function hallEntrance(world: World): void {
     for (const side of [-1, 3] as const) {
       const rx = x + side;
       world.set(rx, CASTLE_LEVEL + 1, z + dz, (z + dz) % 6 === 0 ? WARM_TRIM : P.darkOakFence);
-      if ((z + dz) % 6 === 0) world.set(rx, CASTLE_LEVEL + 2, z + dz, P.seaLantern);
+      if ((z + dz) % 6 === 0) world.set(rx, CASTLE_LEVEL + 2, z + dz, P.lantern);
     }
   }
   // A newel at the head of the flight and one at the foot, marking it from the
@@ -623,8 +594,6 @@ export function buildVeilUndercroft(world: World): void {
     }
     hallFloor(world, y, 0x5e80 + i);
     hallShell(world, y, height, rise);
-    hallEyes(world, y, 0x5e80 + i);
-    galleries(world, y);
     chandeliers(world, y, Math.min(y + height + rise, UNDERCROFT.ceiling), [CZ - 30, CZ, CZ + 30]);
   });
 
@@ -638,8 +607,10 @@ export function buildVeilUndercroft(world: World): void {
     (x >= UNDERCROFT.entrance.x - 2 && x <= UNDERCROFT.entrance.x + 2 && z >= UNDERCROFT.entrance.z - 1 && z <= UNDERCROFT.entrance.z + 16) ||
     (x >= UNDERCROFT.stairX - 3 && x <= UNDERCROFT.stairX + 3 && z >= z1 && z <= UNDERCROFT.stairZ + 16);
   UNDERCROFT.floors.forEach((y, i) => {
-    fillUndercroftFloor(world, i, y, { x1: x1 + 1, x2: x2 - 1, z1: z1 + 1, z2: z2 - 1 }, CX, CZ, y + 6, flightClear);
+    fillUndercroftFloor(world, i, y, { x1: x1 + 1, x2: x2 - 1, z1: z1 + 1, z2: z2 - 1 }, CX, CZ, y + 9, flightClear);
   });
+  // Joshua's redstone machines, in their rooms (castle_machines.ts).
+  buildCastleMachines(world);
 
   // The flights, each one running back the other way in the same shaft, so the
   // bottom step of one is the top step of the next and the descent is one
