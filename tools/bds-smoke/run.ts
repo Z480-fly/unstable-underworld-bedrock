@@ -23,7 +23,7 @@ const ROOT = join(import.meta.dir, "..", "..");
 const BDS = process.env.BDS_DIR ?? "/tmp/bds";
 const LEVEL = "smoke";
 const skipBuild = process.argv.includes("--skip-build");
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 20 * 60 * 1000;
 
 if (!existsSync(join(BDS, "bedrock_server"))) {
   console.error(`no Bedrock server in ${BDS}: unpack bedrock-toolkit's server zip there, or set BDS_DIR`);
@@ -62,6 +62,15 @@ const smokePack = join(worldDir, "behavior_packs", "underworld_smoke");
 cpSync(join(import.meta.dir, "pack"), smokePack, { recursive: true });
 // The checkpoint plan the build generated, so the checks know where shrines are.
 cpSync(join(worldDir, "behavior_packs", "underworld_checkpoints", "scripts", "checkpoints.js"), join(smokePack, "scripts", "checkpoints.js"));
+// Every Keeper trade as a loot pool, so the checks can roll each one and confirm its
+// enchantments come out (the trade screen itself needs a phone).
+const trades = JSON.parse(readFileSync(join(ROOT, "packs/soul-keepers-bp/trades/soulkeepers/keeper_trades.json"), "utf8"));
+const allTrades = trades.tiers.flatMap((t: any) => t.trades ?? t.groups.flatMap((g: any) => g.trades));
+mkdirSync(join(smokePack, "loot_tables", "smoke"), { recursive: true });
+writeFileSync(join(smokePack, "loot_tables", "smoke", "trades.json"), JSON.stringify({
+  pools: allTrades.map((t: any) => ({ rolls: 1, entries: [{ type: "item", name: t.gives[0].item, weight: 1, functions: t.gives[0].functions ?? [] }] })),
+}));
+(config as any).tradeCount = allTrades.length;
 writeFileSync(join(smokePack, "scripts", "config.js"), `export const CONFIG = ${JSON.stringify(config, null, 2)};\n`);
 const bpList = JSON.parse(readFileSync(join(worldDir, "world_behavior_packs.json"), "utf8"));
 const smokeManifest = JSON.parse(readFileSync(join(smokePack, "manifest.json"), "utf8"));
@@ -72,6 +81,8 @@ writeFileSync(join(worldDir, "world_behavior_packs.json"), JSON.stringify(bpList
 const raw = readFileSync(join(worldDir, "level.dat"));
 const { parsed } = await nbt.parse(raw.subarray(8), "little");
 const byte = (value: number) => ({ type: "byte", value });
+// BDS takes difficulty from server.properties, a phone from level.dat: mirror the world's.
+const worldDifficulty = ["peaceful", "easy", "normal", "hard"][(parsed.value as any).Difficulty?.value ?? 1];
 (parsed.value as any).experiments = {
   type: "compound",
   value: { gametest: byte(1), experiments_ever_used: byte(1), saved_with_toggled_experiments: byte(1) },
@@ -89,6 +100,7 @@ const set = (k: string, v: string) => {
   props = new RegExp(`^${k}=`, "m").test(props) ? props.replace(new RegExp(`^${k}=.*$`, "m"), `${k}=${v}`) : `${props}\n${k}=${v}`;
 };
 set("level-name", LEVEL);
+set("difficulty", worldDifficulty);
 set("allow-cheats", "true");
 set("content-log-console-output-enabled", "true");
 set("content-log-level", "info");
@@ -107,7 +119,7 @@ const results: string[] = [];
 const contentErrors: string[] = [];
 let done = false;
 const decoder = new TextDecoder();
-const timer = setTimeout(() => { results.push("[smoke] FAIL timeout - no DONE within 10 minutes"); stop(); }, TIMEOUT_MS);
+const timer = setTimeout(() => { results.push("[smoke] FAIL timeout - no DONE within 20 minutes"); stop(); }, TIMEOUT_MS);
 function stop() {
   done = true;
   clearTimeout(timer);
