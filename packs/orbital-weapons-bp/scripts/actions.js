@@ -19,7 +19,7 @@ function placeApocalypse(player) {
     }
     player.sendMessage(
       PREFIX + "§cPROJECT APOCALYPSE ONLINE.§r Go to the command center: turn BOTH launch keys, pick a MODE, press " +
-        "AUTHORIZE, then cast the §cdetonator§r (in the locker, or /orbital:detonator) at a target and reel in."
+        "AUTHORIZE, then cast the §cdetonator§r (in the locker, or /orbital:detonator) at a target."
     );
   });
 }
@@ -43,7 +43,7 @@ for (const [kind, def] of Object.entries(WEAPON_DEFS)) {
       placeBuild(p, kind, say(p), ({ corner, dimension }) => {
         const f = getCannons().find((c) => c.kind === kind && c.dim === dimension.id && c.box.min.x === corner.x && c.box.min.z === corner.z);
         const n = f ? stockSpecimens(f) : 0;
-        say(p)(`§d${def.label} ONLINE.§r ${n ? `${n} specimens contained. ` : ""}Turn BOTH launch keys, press AUTHORIZE, then cast and reel the detonator.`);
+        say(p)(`§d${def.label} ONLINE.§r ${n ? `${n} specimens contained. ` : ""}Turn BOTH launch keys, press AUTHORIZE, then cast the detonator at a target.`);
       }),
   });
 }

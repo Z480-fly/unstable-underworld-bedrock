@@ -50,7 +50,7 @@ const constOf = (name: string) => JSON.parse(farlandsConfig.match(new RegExp(`ex
 const fl = await import(join(ROOT, "packs", "orbital-weapons-bp", "scripts", "farlands_layout.js"));
 const flLandmarks = constOf("LANDMARKS") as Array<{ name: string; x: number; y: number; z: number }>;
 const farlands = {
-  steps: 3 + fl.FACILITIES.length,
+  steps: 4 + fl.FACILITIES.length,
   pad: constOf("UNDERWORLD_PAD"),
   back: constOf("UNDERWORLD_RETURN"),
   hub: fl.HUB,

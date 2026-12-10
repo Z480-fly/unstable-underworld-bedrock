@@ -40,7 +40,7 @@ export function isDetonator(item) {
 export function makeDetonator() {
   const rod = new ItemStack("minecraft:fishing_rod", 1);
   rod.nameTag = DETONATOR_NAME;
-  rod.setLore(["§7Cast: designate target", "§7Reel in: FIRE", "§8Property of Project Apocalypse"]);
+  rod.setLore(["§7Cast at a target: FIRE", "§7Pick the weapon on the ORBITAL REMOTE", "§8Property of Project Apocalypse"]);
   return rod;
 }
 
@@ -99,9 +99,9 @@ export function tryLaunch(player, facility, quick = false, quickMode = undefined
   const problems = launchProblems(facility, target, mode, quick);
   if (problems.length) return problems;
   authorized.delete(facility.id);
-  cooldown.set(facility.id, system.currentTick + 600 + COOLDOWN_TICKS);
+  cooldown.set(facility.id, system.currentTick + (quick ? 100 : 600 + COOLDOWN_TICKS));
   lockTarget(world.getDimension(target.dim), target);   // keep the target's chunks loaded
-  return new Director(facility, target, mode, player).start();
+  return new Director(facility, target, mode, player, quick).start();
 }
 
 /** Launch Project Apocalypse straight at `target` (the Farlands target computer): no keys or AUTHORIZE. */
@@ -112,24 +112,23 @@ export function tryLaunchAt(player, facility, target, mode = "apocalypse") {
 
 // -- the detonator rod ----------------------------------------------------------------
 
-/** Cast: designate the block you're looking at. */
+/**
+ * Where the player is looking (up to 512 blocks), or undefined. Shows a red
+ * line down onto the spot so you can see what you hit.
+ */
 function designate(player) {
   const hit = safe(() => player.getBlockFromViewDirection({ maxDistance: 512 }));
-  if (!hit) {
-    player.sendMessage(PREFIX + "§cNo target in sight (512 blocks).");
-    return;
-  }
+  if (!hit) return undefined;
   const t = { dim: player.dimension.id, x: hit.block.location.x, y: hit.block.location.y, z: hit.block.location.z };
   designations.set(player.id, t);
-  const f = pickFacility(player);
-  const s = chosen.get(player.id)?.strike;
-  player.onScreenDisplay.setActionBar(
-    s ? `§c⌖ TARGET §f${t.x} ${t.y} ${t.z} §7— reel in to fire §e${strikeLabel(s, chosen.get(player.id)?.opts)}`
-      : f ? `§c⌖ TARGET §f${t.x} ${t.y} ${t.z} §7— reel in to fire §e${facilityLabel(f, chosen.get(player.id)?.mode)}`
-      : `§c⌖ TARGET §f${t.x} ${t.y} ${t.z} §7— §cno weapon placed yet (use the ORBITAL REMOTE)`
-  );
-  safe(() => player.playSound("note.pling", { pitch: 2 }));
   for (let y = 0; y < 40; y += 2) safe(() => player.dimension.spawnParticle("minecraft:redstone_wire_dust_particle", { x: t.x + 0.5, y: t.y + 1 + y, z: t.z + 0.5 }));
+  return t;
+}
+
+/** Set by the Farlands base: casting there opens the TARGET COMPUTER instead (nothing in sight is a target). */
+let farlandsAim;
+export function setFarlandsAim(fn) {
+  farlandsAim = fn;
 }
 
 /** When the most recent still-valid Apocalypse authorization started (-1 if none). */
@@ -196,47 +195,46 @@ export function pickFacility(player) {
 }
 
 function refused(player, r) {
-  player.sendMessage(PREFIX + "§cCAN'T FIRE YET:\n§e- " + r.join("\n§e- "));
+  console.log(`[orbital] ${player.name}: can't fire: ${r[0]}`);
+  safe(() => player.onScreenDisplay.setActionBar("§c" + r[0]));
   safe(() => player.playSound("note.bass", { pitch: 0.5 }));
 }
 
 /**
- * Reel in: FIRE. If someone used the command room's keys and AUTHORIZE, that
- * facility fires (the old way still works). Otherwise the detonator just
- * fires the weapon picked on the remote, or the nearest one: no keys, no buttons.
+ * FIRE at `target`, straight away: the weapon picked on the remote or the
+ * target computer, else the facility someone last AUTHORIZED, else the nearest.
+ * No launch keys, no AUTHORIZE, no countdown: the facility's lamps and doors
+ * still play, squeezed into a second, and the shot lands as soon as it can.
  */
-function reel(player) {
-  const target = designations.get(player.id);
-  const w = latestAuthorizedWeapon();
-  const apocAuth = latestApocalypseAuth();
-  if (w && w.at > apocAuth) {
-    const r = launchWeapon(player, w.facility, target);
-    if (Array.isArray(r)) refused(player, r);
-    return;
-  }
-  if (apocAuth >= 0) {
-    const facility = findFacility(player.dimension, player.location) ?? anyFacility();
-    if (facility && isAuthorized(facility)) {
-      const r = tryLaunch(player, facility);
-      if (Array.isArray(r)) refused(player, r);
-      return;
-    }
-  }
+function fireAt(player, target) {
   const pick = chosen.get(player.id);
   if (pick?.strike) {
     const r = fireStrike(player, pick.strike, target, pick.opts);
     if (r.length) refused(player, r);
+    else fired(player, strikeLabel(pick.strike, pick.opts), target);
     return;
   }
-  const f = pickFacility(player);
+  let f = pick && firingFacilities().find((x) => x.id === pick.id);
   if (!f) {
-    player.sendMessage(PREFIX + "§cNo weapon is placed yet. Use the ORBITAL REMOTE to place one, then cast and reel again.");
+    const w = latestAuthorizedWeapon();
+    const apocAuth = latestApocalypseAuth();
+    if (w && w.at > apocAuth) f = w.facility;
+    else if (apocAuth >= 0) f = firingFacilities().find((x) => x.kind === "apocalypse" && isAuthorized(x));
+  }
+  f ??= pickFacility(player);
+  if (!f) {
+    refused(player, ["No cannon built yet: visit the Farlands, or place one with the ORBITAL REMOTE"]);
     return;
   }
-  const mode = chosen.get(player.id)?.id === f.id ? chosen.get(player.id)?.mode : undefined;
+  const mode = pick?.id === f.id ? pick.mode : undefined;
   const r = f.kind === "apocalypse" ? tryLaunch(player, f, true, mode) : launchWeapon(player, f, target, true);
   if (Array.isArray(r)) refused(player, r);
-  else player.sendMessage(PREFIX + `§aFIRING ${facilityLabel(f, f.kind === "apocalypse" ? mode ?? "apocalypse" : undefined)}§r §7at ${target.x} ${target.y} ${target.z}`);
+  else fired(player, facilityLabel(f, f.kind === "apocalypse" ? mode ?? "apocalypse" : undefined), target);
+}
+
+function fired(player, label, t) {
+  safe(() => player.onScreenDisplay.setActionBar(`§a§lFIRING §r§e${label} §7at ${t.x} ${t.z}`));
+  safe(() => player.playSound("note.pling", { pitch: 2 }));
 }
 
 function anyFacility() {
@@ -247,10 +245,13 @@ function anyFacility() {
   return undefined;
 }
 
-/** Whether `player` currently has a fishing hook out. */
+/**
+ * Whether `player` already had a fishing hook out. A hook that appeared in the
+ * last few ticks is this cast's own (its spawn can be reported before the use).
+ */
 function hasHook(player) {
-  for (const [hookId, { owner }] of hooks) {
-    if (owner !== player.id) continue;
+  for (const [hookId, { owner, at }] of hooks) {
+    if (owner !== player.id || system.currentTick - at < 4) continue;
     const e = safe(() => world.getEntity(hookId));
     if (e?.isValid) return true;
     hooks.delete(hookId);
@@ -258,14 +259,20 @@ function hasHook(player) {
   return false;
 }
 
+/** Cast the detonator: it fires at whatever you're looking at. Reeling in just reels in. */
 export function onItemUse(player, item) {
   if (!isDetonator(item)) return;
   if (hasHook(player)) {
     for (const [k, v] of hooks) if (v.owner === player.id) hooks.delete(k);
-    reel(player);
-  } else {
-    designate(player);
+    return;
   }
+  if (farlandsAim?.(player)) return;
+  const target = designate(player);
+  if (!target) {
+    refused(player, ["Nothing in sight to hit (aim at a block up to 512 away)"]);
+    return;
+  }
+  fireAt(player, target);
 }
 
 export function onHookSpawn(hook) {
@@ -278,22 +285,9 @@ export function onHookSpawn(hook) {
   if (player) hooks.set(hook.id, { owner: player.id, at: system.currentTick });
 }
 
-/**
- * Fallback reel detection: if the game doesn't report an item use when the
- * rod is reeled in, the detonator's hook disappearing (while its owner still
- * holds the detonator, within 5 minutes of the cast) counts as the reel.
- * A hook already handled by onItemUse is no longer tracked, so this never
- * double-fires.
- */
+/** A detonator hook is gone: stop tracking it (reeling in doesn't fire; casting does). */
 export function onHookRemoved(hookId) {
-  const h = hooks.get(hookId);
-  if (!h) return;
   hooks.delete(hookId);
-  if (system.currentTick - h.at > 20 * 300) return;
-  const player = safe(() => world.getEntity(h.owner));
-  if (!(player instanceof Player) || !player.isValid) return;
-  const held = safe(() => player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand));
-  if (isDetonator(held)) reel(player);
 }
 
 // -- buttons --------------------------------------------------------------------------------
@@ -307,7 +301,7 @@ export function onButton(block, source) {
   if (!c) return;
   if (samePos(block.location, at(c, MARKERS.authorizeButton))) {
     authorized.set(c.id, system.currentTick + AUTH_WINDOW_TICKS);
-    if (source instanceof Player) source.onScreenDisplay.setActionBar("§aLAUNCH AUTHORIZED §7(2 minutes). Reel in the detonator to fire.");
+    if (source instanceof Player) source.onScreenDisplay.setActionBar("§aLAUNCH AUTHORIZED §7(2 minutes). Cast the detonator at a target to fire.");
     safe(() => block.dimension.playSound("random.levelup", block.location));
   } else if (samePos(block.location, at(c, MARKERS.abortButton))) {
     const ok = abort(c, "EMERGENCY ABORT");
@@ -387,7 +381,7 @@ export function giveDetonator(player) {
   const inv = player.getComponent("minecraft:inventory")?.container;
   const left = inv ? inv.addItem(makeDetonator()) : makeDetonator();
   if (left) player.dimension.spawnItem(left, player.location);
-  player.sendMessage(PREFIX + "§cAPOCALYPSE DETONATOR§r issued. §7Cast to designate, reel in to fire the facility you last AUTHORIZED.");
+  player.sendMessage(PREFIX + "§cAPOCALYPSE DETONATOR§r issued. §7Cast it at a target to fire.");
 }
 
 // -- idle ambience ---------------------------------------------------------------------

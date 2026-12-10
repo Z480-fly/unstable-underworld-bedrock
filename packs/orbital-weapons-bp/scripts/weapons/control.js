@@ -91,9 +91,9 @@ export function launchWeapon(player, f, target, quick = false, opts = {}) {
   const problems = weaponProblems(f, target, quick);
   if (problems.length) return problems;
   authorized.delete(f.id);
-  cooldown.set(f.id, system.currentTick + 500 + COOLDOWN_TICKS);
+  cooldown.set(f.id, system.currentTick + (quick ? 100 : 500 + COOLDOWN_TICKS));
   lockTarget(world.getDimension(target.dim), target);
-  return new WeaponDirector(f, target, player, opts).start();
+  return new WeaponDirector(f, target, player, { ...opts, quick }).start();
 }
 
 function samePos(a, b) {
@@ -108,7 +108,7 @@ export function onWeaponButton(block, source) {
     if (samePos(block.location, at(f, m.authorizeButton))) {
       authorized.set(f.id, { at: system.currentTick, until: system.currentTick + AUTH_WINDOW_TICKS });
       if (source instanceof Player) {
-        source.onScreenDisplay.setActionBar(`§a${WEAPON_DEFS[f.kind].label} AUTHORIZED §7(2 minutes). Reel in the detonator to fire.`);
+        source.onScreenDisplay.setActionBar(`§a${WEAPON_DEFS[f.kind].label} AUTHORIZED §7(2 minutes). Cast the detonator at a target to fire.`);
       }
       safe(() => block.dimension.playSound("random.levelup", block.location));
       return true;

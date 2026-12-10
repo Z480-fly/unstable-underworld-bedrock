@@ -134,7 +134,7 @@ async function previewPlace(player, m) {
   placeMachine(player, m.id);
 }
 
-/** Pick what the detonator fires. Cast and reel then fires it, no keys or buttons. */
+/** Pick what the detonator fires. Casting it at a target fires it, no keys or buttons. */
 async function chooseMenu(player) {
   /** @type {{ strike?: string, f?: any, mode?: string }[]} */
   const options = Object.keys(STRIKES).map((strike) => ({ strike }));
@@ -145,7 +145,7 @@ async function chooseMenu(player) {
   }
   const form = new ActionFormData()
     .title("What should the detonator fire?")
-    .body("Pick one. Then cast the detonator at a target and reel in. That's it: no launch keys or buttons.");
+    .body("Pick one. Then cast the detonator at a target: it fires straight away.");
   for (const o of options) form.button(o.strike ? `§4${STRIKES[o.strike].label}\n§8orbital strike: ${STRIKES[o.strike].blurb}` : facilityLabel(o.f, o.mode));
   const r = await form.show(player);
   if (r.canceled || r.selection === undefined) return;
@@ -154,11 +154,11 @@ async function chooseMenu(player) {
     const opts = o.strike === "creeper" ? await creeperOptions(player) : {};
     if (!opts) return;
     chooseStrike(player, o.strike, opts);
-    player.sendMessage(PREFIX + `§aDetonator set to ${strikeLabel(o.strike, opts)}.§r Cast at a target, then reel in to fire.`);
+    player.sendMessage(PREFIX + `§aDetonator set to ${strikeLabel(o.strike, opts)}.§r Cast it at a target to fire.`);
     return;
   }
   chooseWeapon(player, o.f.id, o.mode);
-  player.sendMessage(PREFIX + `§aDetonator set to ${facilityLabel(o.f, o.mode)}.§r Cast at a target, then reel in to fire.`);
+  player.sendMessage(PREFIX + `§aDetonator set to ${facilityLabel(o.f, o.mode)}.§r Cast it at a target to fire.`);
 }
 
 // -- orbital strikes: no facility needed, fired at where you look, coordinates or a player --

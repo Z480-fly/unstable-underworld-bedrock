@@ -3,7 +3,7 @@ import { BlockPermutation, Player, system, world } from "@minecraft/server";
 import { Swapper, at, dimOf } from "../apocalypse/facility.js";
 import { boardCells, discCells, firingSolution, linePoints, stripeCells } from "../apocalypse/geometry.js";
 import { applyField, dropPods, particle, shake, warnPlayers } from "../apocalypse/strike.js";
-import { WEAPON_DEFS, WEAPON_TIMELINE as TL, aim, scatter } from "./defs.js";
+import { QUICK_TIMELINE, WEAPON_DEFS, WEAPON_TIMELINE as TL, aim, scatter } from "./defs.js";
 import { WEAPONS } from "./markers.js";
 import { riftPayload } from "./rift.js";
 
@@ -44,6 +44,10 @@ export class WeaponDirector {
     this.traveler = opts.traveler ?? firer;
     /** an entity to re-aim at when the payload lands (going to a player who moves) */
     this.follow = opts.follow;
+    /** Fired from the detonator or the target computer: fire in a second, no chat. */
+    this.quick = !!opts.quick;
+    this.TL = this.quick ? QUICK_TIMELINE : TL;
+    this.waited = 0;
     this.sw = new Swapper(this.dim);
     this.t = 0;
     this.loops = [];
@@ -74,18 +78,26 @@ export class WeaponDirector {
 
   step() {
     const t = this.t;
-    if (t === TL.acquire) this.acquire();
-    if (t === TL.drain) this.drain();
-    if (t === TL.align) this.align();
-    if (t === TL.open) this.open();
-    if (t === TL.fire) this.fire();
-    if (t === TL.payload) this.payload();
+    const T = this.TL;
+    // A quick shot lands as soon as the target's chunk has loaded (up to 15 s).
+    if (t === T.payload && !this.targetLoaded() && this.waited++ < 300) return;
+    if (t === T.acquire) this.acquire();
+    if (t === T.drain) this.drain();
+    if (t === T.align) this.align();
+    if (t === T.open) this.open();
+    if (t === T.fire) this.fire();
+    if (t === T.payload) this.payload();
     for (const l of this.loops) if (t % l.period === 0) l.fn(l.n++);
-    this.digits(Math.ceil(Math.max(0, TL.fire - t) / 20));
+    this.digits(Math.ceil(Math.max(0, T.fire - t) / 20));
     this.t++;
   }
 
+  targetLoaded() {
+    return safe(() => this.targetDim.getBlock({ x: this.target.x, y: this.target.y, z: this.target.z })) !== undefined;
+  }
+
   announce(title, sub) {
+    if (this.quick) return; // the detonator says "FIRING" once; no countdown chatter
     warnPlayers(this.dim, this.W(this.M.core.center), 140, title, sub);
     if (this.firer?.isValid) {
       safe(() => this.firer.onScreenDisplay.setTitle(title, { subtitle: sub, fadeInDuration: 0, stayDuration: 50, fadeOutDuration: 10 }));
@@ -301,6 +313,7 @@ export class WeaponDirector {
   report(msg) {
     this.log(`report:${msg}`);
     const text = `§5[§d${this.def.label}§5]§r ${msg}`;
+    if (this.quick && this.firer?.isValid) return void safe(() => this.firer.onScreenDisplay.setActionBar(text));
     if (this.firer?.isValid) safe(() => this.firer.sendMessage(text));
     else world.sendMessage(text);
   }
@@ -321,7 +334,7 @@ export class WeaponDirector {
     this.log("finish");
     this.cleanup();
     this.status([this.def.label.split(" ")[0], "COMPLETE", "STANDING DOWN"]);
-    world.sendMessage(`§5[§d${this.def.label}§5]§r Strike complete.`);
+    if (!this.quick) world.sendMessage(`§5[§d${this.def.label}§5]§r Strike complete.`);
   }
 
   abort(reason = "ABORTED") {

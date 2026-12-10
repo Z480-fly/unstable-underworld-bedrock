@@ -541,11 +541,45 @@ async function farlands(p) {
   let tnt = 0;
   for (let i = 0; i < 30 && tnt < 30; i++) { await sleep(10); tnt = Math.max(tnt, countNear("minecraft:tnt", { x: t.x, y: t.y, z: t.z }, 40)); }
   report(tnt >= 30, "ORBITAL TNT lands 50,000 blocks away", `${tnt} TNT seen at ${t.name}`);
-  // A facility weapon: the Wither Cannon's real skulls.
+  // A facility weapon: the Wither Cannon's real skulls, with no 15-second countdown.
   p.runCommand(`scriptevent orbital:farlands fire wither ${t.x} ${t.z}`);
-  let skulls = 0;
-  for (let i = 0; i < 60 && skulls < 5; i++) { await sleep(10); skulls = Math.max(skulls, countNear("orbital:wither_skull", { x: t.x, y: t.y + 30, z: t.z }, 60)); }
-  report(skulls >= 5, "Wither Cannon fires from the Farlands", `${skulls} skulls seen`);
+  let skulls = 0, firstSkull = -1;
+  for (let i = 0; i < 60 && skulls < 5; i++) {
+    await sleep(10);
+    skulls = Math.max(skulls, countNear("orbital:wither_skull", { x: t.x, y: t.y + 30, z: t.z }, 60));
+    if (skulls > 0 && firstSkull < 0) firstSkull = (i + 1) * 10;
+  }
+  report(skulls >= 5 && firstSkull >= 0 && firstSkull <= 20 * 8, "Wither Cannon fires from the Farlands within seconds", `${skulls} skulls seen, first after ${(firstSkull / 20).toFixed(1)} s`);
+  // The facilities stand on ground joined to the deck, and the entrance tunnel has walls.
+  const wc = { x: F.hub.x - 310 - 56, y: F.hub.y - 40, z: F.hub.z - 20 - 4 - 112 + 1 }; // the Wither Cannon's corner
+  dim().runCommand(`tickingarea add ${wc.x} 0 ${wc.z} ${wc.x + 111} 0 ${wc.z + 111} smoke_wc true`);
+  await sleep(60);
+  const floor = dim().getBlock({ x: wc.x + 20, y: wc.y + 39, z: wc.z + 50 })?.typeId;
+  const wall = dim().getBlock({ x: wc.x + 52, y: wc.y + 30, z: wc.z + 13 })?.typeId; // beside the command-room door
+  const edge = dim().getBlock({ x: wc.x + 56, y: wc.y + 39, z: wc.z + 111 })?.typeId;
+  report(floor === "minecraft:polished_blackstone" && edge === "minecraft:polished_blackstone" && wall === "minecraft:blackstone",
+    "facility has ground to walk to its entrance", `floor ${floor}, deck edge ${edge}, tunnel wall ${wall}`);
+  try { dim().runCommand("tickingarea remove smoke_wc"); } catch {}
+  // Casting a detonator fires at once (here the Wither Cannon the computer last fired), no keys, no reel.
+  await sleep(20 * 15); // the last shot finishes
+  p.teleport({ x: t.x + 0.5, y: t.y, z: t.z + 0.5 });
+  p.addEffect("resistance", 600, { amplifier: 4, showParticles: false });
+  await sleep(40);
+  const rod = new ItemStack("minecraft:fishing_rod", 1);
+  rod.nameTag = "§r§c§lAPOCALYPSE DETONATOR";
+  p.lookAtBlock({ x: t.x + 24, y: t.y - 1, z: t.z });
+  await sleep(2);
+  const uses = [];
+  const sub = world.afterEvents.itemUse.subscribe((e) => uses.push(e.itemStack?.nameTag ?? e.itemStack?.typeId));
+  p.getComponent("minecraft:inventory").container.setItem(p.selectedSlotIndex, rod);
+  await sleep(2);
+  p.useItemInSlot(p.selectedSlotIndex);
+  let cast = 0;
+  for (let i = 0; i < 20 && cast < 3; i++) { await sleep(10); cast = Math.max(cast, countNear("orbital:wither_skull", { x: t.x + 24, y: t.y + 30, z: t.z }, 60)); }
+  world.afterEvents.itemUse.unsubscribe(sub);
+  report(cast >= 3, "casting the detonator fires straight away", `${cast} skulls within 10 s (item uses seen: ${uses.length})`);
+  p.teleport({ x: F.hub.x + 0.5, y: F.hub.y, z: F.hub.z + 4.5 });
+  await sleep(20);
   // A protected zone is refused: nothing drops on the spawn meadow.
   await sleep(20 * 9);
   p.runCommand(`scriptevent orbital:farlands fire tnt ${Math.floor(CONFIG.spawn.x)} ${Math.floor(CONFIG.spawn.z)}`);

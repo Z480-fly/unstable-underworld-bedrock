@@ -96,6 +96,8 @@ export const WEAPON_DEFS = {
 
 /** Sequence timeline for the weapon facilities (ticks). */
 export const WEAPON_TIMELINE = { acquire: 0, drain: 60, align: 160, open: 240, fire: 280, payload: 320 };
+/** Fired from the detonator or the target computer: the same show, squeezed into about a second. */
+export const QUICK_TIMELINE = { acquire: 0, drain: 2, align: 4, open: 6, fire: 10, payload: 20 };
 
 /** Random points in a disc (deterministic when `rand` is given). */
 export function scatter(center, radius, n, rand = Math.random) {
