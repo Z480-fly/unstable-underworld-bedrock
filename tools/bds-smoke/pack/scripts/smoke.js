@@ -318,7 +318,10 @@ async function farlands(p) {
   dim().runCommand(`tickingarea add circle ${F.pad.x} ${F.pad.y} ${F.pad.z} 1 smoke_gate true`);
   await sleep(100);
   const pad = dim().getBlock(F.pad);
-  report(pad?.typeId === "minecraft:crying_obsidian", "Farlands gate pad in the Underworld", `${pad?.typeId} at ${F.pad.x} ${F.pad.y} ${F.pad.z}`);
+  const sheet = dim().getBlock({ x: F.pad.x, y: F.pad.y + 1, z: F.pad.z });
+  const eye = dim().getBlock({ x: F.pad.x + 2, y: F.pad.y + 1, z: F.pad.z });
+  report(pad?.typeId === "minecraft:obsidian" && sheet?.typeId === "orbital:farlands_portal" && eye?.typeId === "orbital:farlands_frame_eye",
+    "Farlands portal (red-eye frame + red portal) under the castle", `${pad?.typeId} / ${sheet?.typeId} / ${eye?.typeId} at ${F.pad.x} ${F.pad.y} ${F.pad.z}`);
   // Stand on the gate: it starts the build and sends you over once the deck is down.
   p.teleport({ x: F.pad.x + 3.5, y: F.pad.y + 1, z: F.pad.z + 0.5 });
   await sleep(20);
@@ -375,7 +378,10 @@ async function farlands(p) {
   // Home again.
   p.teleport({ x: F.homePad.x + 0.5, y: F.homePad.y + 1, z: F.homePad.z + 0.5 });
   await sleep(30);
-  report(d(p.location, F.back) < 3, "pad home returns you to the Gate Field", fmt(p.location));
+  report(d(p.location, F.back) < 3, "pad home returns you to the portal under the castle", fmt(p.location));
+  await sleep(40);
+  const gs = dim().getBlock({ x: F.pad.x - 2, y: F.pad.y + 1, z: F.pad.z + 4 });
+  report(gs?.typeId === "minecraft:standing_sign", "sign by the Farlands portal says it is not the End", `${gs?.typeId}`);
   for (const a of ["smoke_hub", "smoke_gate"]) try { dim().runCommand(`tickingarea remove ${a}`); } catch {}
   p.teleport(CONFIG.spawn);
   await sleep(20);

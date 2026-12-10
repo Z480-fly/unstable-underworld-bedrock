@@ -435,3 +435,26 @@ system.runTimeout(() => {
     if (UNDERWORLD_PAD && world.getDynamicProperty(STARTED) === true && !farlandsDone()) buildFarlands();
   });
 }, 20 * 10);
+
+// The red-eye portal under the Veil Castle: a sign so nobody mistakes it for
+// the End, and red sparks over the portal while someone is nearby.
+const GATE_SIGN = "orbital:gate_sign_v1";
+system.runInterval(() => {
+  const pad = UNDERWORLD_PAD;
+  if (!pad) return;
+  for (const p of safe(() => world.getPlayers()) ?? []) {
+    if (safe(() => p.dimension.id) !== OW) continue;
+    const l = p.location;
+    if (Math.abs(l.x - pad.x) > 24 || Math.abs(l.z - pad.z) > 24 || Math.abs(l.y - pad.y) > 12) continue;
+    const dim = p.dimension;
+    if (world.getDynamicProperty(GATE_SIGN) !== true) {
+      safe(() => sign(dim, { x: pad.x - 2, y: pad.y + 1, z: pad.z + 4 }, 0, "§l§4THE FARLANDS\n§r§0Orbital launch\nbase. Jump in\nthe portal!"));
+      safe(() => sign(dim, { x: pad.x + 2, y: pad.y + 1, z: pad.z + 4 }, 0, "§l§0NOT THE END!\n§r§0Red portal =\nthe Farlands.\nPad brings you back"));
+      if (safe(() => dim.getBlock({ x: pad.x - 2, y: pad.y + 1, z: pad.z + 4 })?.typeId) === "minecraft:standing_sign") world.setDynamicProperty(GATE_SIGN, true);
+    }
+    for (let i = 0; i < 6; i++) {
+      safe(() => dim.spawnParticle("minecraft:redstone_ore_dust_particle", { x: pad.x - 1 + Math.random() * 3, y: pad.y + 1.2 + Math.random() * 1.5, z: pad.z - 1 + Math.random() * 3 }));
+    }
+    break;
+  }
+}, 10);

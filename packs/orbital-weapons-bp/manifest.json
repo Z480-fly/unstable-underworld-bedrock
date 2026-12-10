@@ -4,7 +4,7 @@
     "name": "Orbital Weapons: Project Apocalypse & the Superweapon Facilities",
     "description": "Project Apocalypse, five themed cannons with paralyzed captive mobs, and the Hidden Valley underground world. Get the ORBITAL REMOTE from the creative inventory.",
     "uuid": "b2af3877-615e-4843-a3ff-fd6aa5671b65",
-    "version": [3, 9, 0],
+    "version": [3, 9, 1],
     "min_engine_version": [
       1,
       21,
@@ -15,14 +15,14 @@
     {
       "type": "data",
       "uuid": "77d45f4b-3ef6-4542-84e3-559674802c2a",
-      "version": [3, 9, 0]
+      "version": [3, 9, 1]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "ccbcd8fb-5e0b-4f90-a7c0-b026bcd52983",
       "entry": "scripts/main.js",
-      "version": [3, 9, 0]
+      "version": [3, 9, 1]
     }
   ],
   "dependencies": [
@@ -36,7 +36,7 @@
     },
     {
       "uuid": "7ad5fe41-2be8-48d2-b803-b6b04adad568",
-      "version": [3, 9, 0]
+      "version": [3, 9, 1]
     }
   ]
 }
