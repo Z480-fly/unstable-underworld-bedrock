@@ -167,7 +167,9 @@ function armoryAndSmithy(world: World): void {
   const mid = Math.round((z1 + z2) / 2);
   const x1 = DRUM.x - DRUM.radius + 2;
   const x2 = DRUM.x + DRUM.radius - 2;
-  world.setIfAir(DRUM.x, floorY + 1, mid, P.anvil);
+  // The anvil stands two blocks south of the wing's centre cell, which has to
+  // stay walkable: it is how the south wing is reached from the hall.
+  world.setIfAir(DRUM.x, floorY + 1, mid + 2, P.anvil);
   world.setIfAir(DRUM.x - 2, floorY + 1, mid, P.blastFurnace);
   world.setIfAir(DRUM.x + 2, floorY + 1, mid, P.grindstone);
   world.setIfAir(DRUM.x, floorY + 1, mid - 2, P.smithingTable);
@@ -251,14 +253,16 @@ function barracksV1(world: World): void {
 function councilV1(world: World): void {
   const floorY = LEVEL;
   const mid = Math.round((HALL_Z1 + HALL_Z2) / 2);
-  const cx = HALL_X1 + 4;
+  // A two-wide table against the west wall (x -168..-167), clear of the hall's
+  // aisles (x -164..-159) and of x -166, the walk to the undercroft stair.
+  const cx = HALL_X1 + 1;
   for (let dz = -2; dz <= 2; dz++) {
-    for (let dx = 0; dx <= 2; dx++) {
+    for (let dx = 0; dx <= 1; dx++) {
       world.setIfAir(cx + dx, floorY + 1, mid + dz, P.darkOakPlanks);
     }
   }
   for (const dz of [-3, 3]) {
-    for (let dx = 0; dx <= 2; dx++) {
+    for (let dx = 0; dx <= 1; dx++) {
       world.setIfAir(cx + dx, floorY + 1, mid + dz, P.darkOakSlab);
     }
   }
@@ -360,7 +364,8 @@ function warRoomV2(world: World): void {
   }
   world.setIfAir(cx + 2, LEVEL + 3, mid, P.lodestone);
   lamp(world, cx + 2, LEVEL + 5, mid);
-  bookWall(world, cx - 1, mid - 3, 2);
+  // On the table's own line, not in the aisle beside it.
+  bookWall(world, cx, mid - 3, 2);
   bookWall(world, cx + 5, mid + 3, 2);
 }
 

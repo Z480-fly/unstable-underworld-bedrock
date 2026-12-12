@@ -364,8 +364,12 @@ export function buildLandmarkPaths(world: World): PathReport[] {
 const PURGATORY_DOOR_X = -360;
 
 export function buildPurgatoryAvenue(world: World): PathReport | null {
-  // Start from the west rim of the Underworld plate and run to the Purgatory door.
-  const startX = -340;
+  // The avenue picks up where the long walk west already ends (x -128, which
+  // is *west* of the void gulf, so continuing west never re-crosses the
+  // glass-bridge chain) and runs to the Purgatory threshold. The causeway
+  // option carries it across the hole the west reach has at x ~ -260.
+  // (It was cut to start at -340 in 0ee7699, which left a 13-block stub.)
+  const startX = -128;
   const centreZ = 40;
   const painted = paintPath(
     world,

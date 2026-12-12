@@ -164,6 +164,8 @@ export function buildSkyCanopy(world: World): void {
       // The canopy's band is lower than the one the hand-placed landmark skies
       // were tuned against, so it has to say which ceiling it means.
       ceiling: SHEET_CEILING,
+      // It runs after every landmark: fill the sky, never paint over a build.
+      onlyIntoAir: true,
     });
   }
 }

@@ -214,8 +214,19 @@ export function glassSky(
      * to a ceiling it does not use.
      */
     ceiling?: number;
+    /**
+     * Only fill air, never overwrite a block that is already there.
+     *
+     * Right for the realm-wide canopy, which runs after every landmark: without
+     * it the canopy recoloured the Glass Grove's and the Cathedral's own skies
+     * and glazed over the Veil Castle's tower tops.
+     */
+    onlyIntoAir?: boolean;
   } = {},
 ): void {
+  const put = opts.onlyIntoAir
+    ? (x: number, y: number, z: number, b: BlockState) => world.setIfAir(x, y, z, b)
+    : (x: number, y: number, z: number, b: BlockState) => world.set(x, y, z, b);
   const layers = opts.layers ?? 5;
   const radius = opts.radius ?? 40;
   const layerGap = opts.layerGap ?? 7;
@@ -254,7 +265,7 @@ export function glassSky(
         if (hash3(x, y, z, seed + layer * 57) < 0.12) continue;
         const block = hash3(x, y, z, seed + layer * 13) < 0.45 ? prismAt(under, x, y, z, seed + layer) : prismAt(glasses, x, y, z, seed + layer);
         for (let t = 0; t < thickness; t++) {
-          world.set(x, y + t, z, t === 0 ? block : prismAt(glasses, x, y + t, z, seed + layer + 3));
+          put(x, y + t, z, t === 0 ? block : prismAt(glasses, x, y + t, z, seed + layer + 3));
         }
         // Green fronds hanging off the rim, the moss the reference shows
         // growing along every sheet's edge.
@@ -262,7 +273,7 @@ export function glassSky(
           const drop = 2 + Math.floor(hash3(x, y, z, seed + layer * 91) * 6);
           for (let f = 1; f <= drop; f++) {
             const pick = hash3(x, f, z, seed + layer) < 0.5 ? P.greenGlass : P.limeGlass;
-            world.set(x, y - f, z, pick);
+            put(x, y - f, z, pick);
           }
         }
       }

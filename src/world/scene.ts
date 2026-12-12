@@ -10,6 +10,7 @@
  */
 
 import { buildAllAreas } from "./areas.ts";
+import { buildBeacons } from "./beacons.ts";
 import { decorate } from "./decorate.ts";
 import { placeEmeralds, type EmeraldStats } from "./emeralds.ts";
 import { buildOverworldBridge } from "./overworld_bridge.ts";
@@ -72,6 +73,12 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
       `ore ${emeralds.grottoOre} in grottos + ${emeralds.seamOre} seams + ${emeralds.buriedOre} buried` +
       (emeralds.missing.length ? `; NO SITE for ${emeralds.missing.join(", ")}` : ""),
   );
+  // The landmark beacons go in after every pass that lays ground - landmarks,
+  // canopy, roads, paths, avenue and emeralds - so they can stand on open
+  // ground beside what is built, and nothing afterwards can pave over them.
+  // The bridge below skips their protected columns.
+  const beacons = buildBeacons(world);
+  log(`beacons: ${beacons.length} built`);
   // The bridge from the Overworld spawn meadow comes last of all, for the same
   // reason as the paths: it is the way in, and nothing may land on its deck.
   const bridge = buildOverworldBridge(world);
