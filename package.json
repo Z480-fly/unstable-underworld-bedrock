@@ -16,7 +16,8 @@
     "audit": "bun run src/tools/landmark-audit.ts",
     "typecheck": "tsc -b --noEmit",
     "test": "bun test",
-    "check": "bun run typecheck && bun test && bun run validate && bun run build:map && bun run build:packs && bun run inspect"
+    "check": "bun run typecheck && bun test && bun run validate && bun run build:map && bun run build:packs && bun run inspect",
+    "smoke": "bun run tools/bds-smoke/run.ts"
   },
   "dependencies": {
     "classic-level": "^3.0.0",

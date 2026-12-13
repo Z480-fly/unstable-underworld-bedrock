@@ -1,0 +1,20 @@
+{
+  "resource_pack_name": "orbital_weapons",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "farlands_frame_top": {
+      "textures": "textures/blocks/farlands_frame_top"
+    },
+    "farlands_frame_top_eye": {
+      "textures": "textures/blocks/farlands_frame_top_eye"
+    },
+    "farlands_frame_side": {
+      "textures": "textures/blocks/farlands_frame_side"
+    },
+    "farlands_portal": {
+      "textures": "textures/blocks/farlands_portal"
+    }
+  }
+}

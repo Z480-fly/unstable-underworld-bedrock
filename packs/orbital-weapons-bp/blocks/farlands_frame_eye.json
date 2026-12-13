@@ -1,0 +1,29 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:block": {
+    "description": {
+      "identifier": "orbital:farlands_frame_eye"
+    },
+    "components": {
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": false,
+      "minecraft:light_emission": 9,
+      "minecraft:map_color": "#120f16",
+      "minecraft:geometry": "minecraft:geometry.full_block",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "farlands_frame_side",
+          "render_method": "opaque"
+        },
+        "up": {
+          "texture": "farlands_frame_top_eye",
+          "render_method": "opaque"
+        },
+        "down": {
+          "texture": "farlands_frame_top",
+          "render_method": "opaque"
+        }
+      }
+    }
+  }
+}

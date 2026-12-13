@@ -91,7 +91,7 @@ export function buildLevelDatNbt(opts: LevelDatOptions): nbt.NBT {
     SpawnY: nbt.int(opts.spawn.y),
     SpawnZ: nbt.int(opts.spawn.z),
     spawnMobs: nbt.byte(1), // a fresh 1.26 world carries this beside the domobspawning rule
-    Difficulty: nbt.int(1), // capital D: the key the game actually reads (Easy)
+    Difficulty: nbt.int(2), // capital D: the key the game actually reads (Normal: Joshua found Easy mobs harmless)
     spawnV1: nbt.int(1),
     hasBeenLoadedInCreative: nbt.byte(1),
     commandsEnabled: nbt.byte(1),

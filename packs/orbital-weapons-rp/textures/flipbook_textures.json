@@ -1,0 +1,8 @@
+[
+  {
+    "flipbook_texture": "textures/blocks/farlands_portal",
+    "atlas_tile": "farlands_portal",
+    "ticks_per_frame": 2,
+    "blend_frames": true
+  }
+]

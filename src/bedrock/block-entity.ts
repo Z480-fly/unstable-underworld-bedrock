@@ -22,6 +22,13 @@ export interface ContainerItem {
   count: number;
   /** Aux value; 0 for everything placed here. */
   damage?: number;
+  /**
+   * For `minecraft:filled_map`: the map it shows, i.e. the id in its
+   * `map_<id>` LevelDB key. Bedrock stores it on the item as `map_uuid`.
+   */
+  mapUuid?: bigint;
+  /** Custom display name (what an anvil rename writes). */
+  displayName?: string;
 }
 
 export interface ChestBlockEntity {
@@ -31,6 +38,8 @@ export interface ChestBlockEntity {
   items: ContainerItem[];
   /** Shown as the chest's title when it is opened. */
   customName?: string;
+  /** A vanilla loot table (e.g. loot_tables/chests/ancient_city.json), rolled when first opened. */
+  lootTable?: string;
 }
 
 function tagHeader(w: ByteWriter, type: number, name: string): void {
@@ -49,6 +58,23 @@ function writeItem(w: ByteWriter, item: ContainerItem): void {
   w.i8(item.slot);
   tagHeader(w, TAG.Byte, "WasPickedUp");
   w.i8(0);
+  if (item.mapUuid !== undefined || item.displayName !== undefined) {
+    // Same fields, same order, as a map BDS 1.26 made itself and saved in a chest.
+    tagHeader(w, TAG.Compound, "tag");
+    if (item.displayName !== undefined) {
+      tagHeader(w, TAG.Compound, "display");
+      tagHeader(w, TAG.String, "Name");
+      w.str(item.displayName);
+      w.u8(TAG.End);
+    }
+    if (item.mapUuid !== undefined) {
+      tagHeader(w, TAG.Int, "map_name_index");
+      w.i32le(1);
+      tagHeader(w, TAG.Long, "map_uuid");
+      w.i64le(item.mapUuid);
+    }
+    w.u8(TAG.End);
+  }
   w.u8(TAG.End);
 }
 
@@ -72,6 +98,12 @@ export function writeChestBlockEntity(w: ByteWriter, chest: ChestBlockEntity): v
   w.i8(0);
   tagHeader(w, TAG.String, "id");
   w.str("Chest");
+  if (chest.lootTable) {
+    tagHeader(w, TAG.String, "LootTable");
+    w.str(chest.lootTable);
+    tagHeader(w, TAG.Int, "LootTableSeed");
+    w.i32le(0);
+  }
   tagHeader(w, TAG.Byte, "isMovable");
   w.i8(1);
   tagHeader(w, TAG.List, "Items");

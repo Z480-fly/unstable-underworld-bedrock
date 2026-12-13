@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Underworld smoke test",
+    "description": "Survival smoke test driven by a simulated player. Test servers only; never ship in the world.",
+    "uuid": "5e1d7c3a-9b0f-4d2e-8a61-3c4b5d6e7f80",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/smoke.js",
+      "uuid": "5e1d7c3a-9b0f-4d2e-8a61-3c4b5d6e7f81",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.6.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

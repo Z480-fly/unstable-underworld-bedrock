@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:block": {
+    "description": {
+      "identifier": "orbital:farlands_portal"
+    },
+    "components": {
+      "minecraft:destructible_by_mining": false,
+      "minecraft:destructible_by_explosion": false,
+      "minecraft:light_emission": 15,
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": false,
+      "minecraft:map_color": "#b01818",
+      "minecraft:geometry": "geometry.farlands_portal_sheet",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "farlands_portal",
+          "render_method": "blend"
+        }
+      }
+    }
+  }
+}

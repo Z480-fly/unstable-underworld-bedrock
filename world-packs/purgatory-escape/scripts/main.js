@@ -1,6 +1,8 @@
 // Purgatory escape.
 //
-// Every death in the world sends the player to Purgatory. They wake in an
+// A death inside the Underworld (the realm and Purgatory itself) sends the
+// player to Purgatory; deaths anywhere else respawn as normal. The Underworld
+// Settings clock can turn Purgatory-on-death off for the whole world. They wake in an
 // intake cell, win three Soul Keys (Switchboard, Lava Leap, Mob Yard), beat the
 // Jailer, and walk out of the east gate, where everything they dropped when
 // they died is handed back. Keys and the Jailer stay won, so after the first
@@ -13,6 +15,7 @@
 // off. Places come from layout.js, which the build generates from the same
 // plan that builds the blocks.
 import { world, system, GameMode, ItemStack, EquipmentSlot } from "@minecraft/server";
+import { ActionFormData } from "@minecraft/server-ui";
 import { LAYOUT } from "./layout.js";
 
 const TAG = {
@@ -47,8 +50,12 @@ function keyCount(player) {
   return [TAG.key1, TAG.key2, TAG.key3].filter((t) => player.hasTag(t)).length;
 }
 
+// Joshua (Dec 10): the escape was too hard. Any 2 of the 3 Soul Keys open the
+// Court now, and the Jailer fights alone.
+const KEYS_NEEDED = 2;
+
 function canLeave(player) {
-  return keyCount(player) === 3 && player.hasTag(TAG.jailer);
+  return keyCount(player) >= KEYS_NEEDED && player.hasTag(TAG.jailer);
 }
 
 function rand(lo, hi) {
@@ -79,8 +86,8 @@ function gameRule(name, fallback) {
 function progressText(player) {
   const keys = keyCount(player);
   if (canLeave(player)) return "§aYou're free to go: walk out through the east gate.";
-  const jailer = player.hasTag(TAG.jailer) ? "beaten" : keys === 3 ? "§ewaiting in the Court (south)" : "locked";
-  return `§bSoul Keys: ${keys}/3 §7| §cJailer: ${jailer}`;
+  const jailer = player.hasTag(TAG.jailer) ? "beaten" : keys >= KEYS_NEEDED ? "§ewaiting in the Court (south)" : "locked";
+  return `§bSoul Keys: ${keys}/${KEYS_NEEDED} §7(any ${KEYS_NEEDED} of 3) | §cJailer: ${jailer}`;
 }
 
 // ---------------------------------------------------------------- lockers
@@ -188,7 +195,80 @@ world.afterEvents.entityDie.subscribe((ev) => {
   } catch {}
 });
 
+// The Underworld: the generated realm (x,z -352..351) plus Purgatory to its
+// west (x down to -896). The overworld spawn meadow (z >= 352), the Farlands
+// (x 50000) and other dimensions are outside it.
+const UNDERWORLD = { x1: -900, x2: 352, z1: -352, z2: 352 };
+function inUnderworld(dimId, loc) {
+  return dimId === "minecraft:overworld" && loc.x >= UNDERWORLD.x1 && loc.x < UNDERWORLD.x2 && loc.z >= UNDERWORLD.z1 && loc.z < UNDERWORLD.z2;
+}
+
+// ---------------------------------------------------------------- settings
+const SETTING_PRISON = "uw_setting_prison_on_death";
+const SETTINGS_NAME = "§6Underworld Settings";
+const GOT_SETTINGS = "uw_settings_given";
+function prisonOnDeath() {
+  return world.getDynamicProperty(SETTING_PRISON) !== false;
+}
+function hasSettings(player) {
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return true;
+  for (let i = 0; i < inv.size; i++) {
+    const it = inv.getItem(i);
+    if (it?.typeId === "minecraft:clock" && it.nameTag === SETTINGS_NAME) return true;
+  }
+  return false;
+}
+function giveSettings(player) {
+  const item = new ItemStack("minecraft:clock", 1);
+  item.nameTag = SETTINGS_NAME;
+  item.setLore(["§7Use it to change the map's settings", "§7(Purgatory when you die, and more)."]);
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return false;
+  const left = inv.addItem(item);
+  if (left) player.dimension.spawnItem(left, player.location);
+  return true;
+}
+async function openSettings(player) {
+  const on = prisonOnDeath();
+  const form = new ActionFormData()
+    .title("Underworld Settings")
+    .body(
+      `Purgatory when you die in the Underworld: ${on ? "§aON" : "§cOFF"}§r\n\n` +
+        (on
+          ? "Dying in the Underworld locks you in Purgatory until you escape."
+          : "Dying respawns you as normal. You can still walk into Purgatory to farm the pits."),
+    )
+    .button(on ? "§cTurn Purgatory OFF" : "§aTurn Purgatory ON")
+    .button("Close");
+  const r = await form.show(player);
+  if (r.canceled || r.selection !== 0) return;
+  world.setDynamicProperty(SETTING_PRISON, !on);
+  world.sendMessage(`§7[Settings] §f${player.name} turned Purgatory-on-death ${!on ? "§aON" : "§cOFF"}§f.`);
+}
+// Same switch for commands (operators, the smoke test): /scriptevent uw:settings prison off
+system.afterEvents.scriptEventReceive.subscribe((ev) => {
+  if (ev.id !== "uw:settings") return;
+  const [what, value] = ev.message.trim().split(/\s+/);
+  if (what === "prison" && (value === "on" || value === "off")) world.setDynamicProperty(SETTING_PRISON, value === "on");
+});
+world.afterEvents.itemUse.subscribe((ev) => {
+  if (ev.itemStack?.typeId !== "minecraft:clock" || ev.itemStack.nameTag !== SETTINGS_NAME) return;
+  const player = ev.source;
+  if (player?.typeId !== "minecraft:player") return;
+  system.run(() => openSettings(player).catch(() => {}));
+});
+
 function onPlayerDeath(player) {
+  let where;
+  try {
+    where = { dim: player.dimension.id, loc: player.location };
+  } catch {
+    return;
+  }
+  // Only deaths inside the Underworld lead to Purgatory, and only while the
+  // setting is on. Anything else: a normal respawn with normal drops.
+  if (!prisonOnDeath() || !inUnderworld(where.dim, where.loc)) return;
   try {
     player.addTag(TAG.died);
   } catch {}
@@ -217,10 +297,17 @@ function onPlayerDeath(player) {
 
 world.afterEvents.playerSpawn.subscribe((ev) => {
   const player = ev.player;
-  if (!ev.initialSpawn || player.hasTag(TAG.died)) {
+  // The settings clock: on every spawn outside prison, if it was lost (it drops
+  // on death like anything else). Not in prison: the prison kit only comes to
+  // an empty inventory.
+  if (!player.hasTag(TAG.died) && !player.hasTag(TAG.prisoner)) system.runTimeout(() => { if (player.isValid && !hasSettings(player) && giveSettings(player)) player.addTag(GOT_SETTINGS); }, 10);
+  if (player.hasTag(TAG.died)) {
     system.runTimeout(() => sendToPurgatory(player), 2);
   }
 });
+
+/** When each prisoner was last put in a cell, so the safety net gives the teleport time to land. */
+const jailedAt = new Map();
 
 function sendToPurgatory(player) {
   if (!player.isValid) return;
@@ -233,6 +320,7 @@ function sendToPurgatory(player) {
     // is the way that was built. Creative players are left as they are.
     if (mode === GameMode.Survival) player.setGameMode(GameMode.Adventure);
   }
+  jailedAt.set(player.id, system.currentTick);
   const cell = LAYOUT.cells[nextCell++ % LAYOUT.cells.length];
   player.teleport(cell, { dimension: overworld(), rotation: { x: 0, y: -90 } });
   system.runTimeout(() => {
@@ -240,9 +328,9 @@ function sendToPurgatory(player) {
     if (canLeave(player)) {
       title(player, "§4Purgatory", "§7You know the way out. Press the button and head for the east gate.");
     } else {
-      title(player, "§4Purgatory", "§7Win 3 Soul Keys and beat the Jailer to escape");
+      title(player, "§4Purgatory", "§7Win any 2 Soul Keys and beat the Jailer to escape");
       player.sendMessage(
-        "§7[Purgatory] §fPress the button by your cell door. Soul Keys: §bSwitchboard§f and §bLava Leap§f (north), " +
+        "§7[Purgatory] §fPress the button by your cell door. Win any 2 Soul Keys: §bSwitchboard§f and §bLava Leap§f (north), " +
           "§bMob Yard§f (south). Then beat §cthe Jailer§f in the Court. Your things are safe in the Evidence Room.",
       );
     }
@@ -269,12 +357,18 @@ function giveKitIfEmpty(player) {
   player.sendMessage("§7[Purgatory] §fThe guards left you a prison kit: a stone sword, a shield and some bread.");
 }
 
+/** Put a prisoner back in the game mode they had before Purgatory. */
+function releaseMode(player) {
+  const prev = player.getDynamicProperty("uw_prev_mode");
+  if (player.getGameMode() === GameMode.Adventure) player.setGameMode(prev && prev !== GameMode.Adventure ? prev : GameMode.Survival);
+}
+
 function escape(player) {
   player.teleport(LAYOUT.outside, { dimension: overworld(), rotation: { x: 0, y: -90 } });
   player.removeTag(TAG.prisoner);
-  const prev = player.getDynamicProperty("uw_prev_mode");
-  if (player.getGameMode() === GameMode.Adventure) player.setGameMode(prev && prev !== GameMode.Adventure ? prev : GameMode.Survival);
+  releaseMode(player);
   const n = returnLocker(player);
+  if (!hasSettings(player)) giveSettings(player);
   title(player, "§aYou escaped Purgatory!", n ? "§7Your things are back in your inventory." : "§7Follow the road east to the Underworld.");
   world.sendMessage(`§7[Purgatory] §a${player.name} escaped Purgatory!`);
 }
@@ -285,7 +379,7 @@ function award(player, tag, name) {
   if (player.hasTag(tag)) return;
   player.addTag(tag);
   const keys = keyCount(player);
-  title(player, `§bSoul Key ${keys}/3`, `§7${name} done!${keys === 3 ? " Now face the Jailer in the Court (south)." : ""}`);
+  title(player, `§bSoul Key ${Math.min(keys, KEYS_NEEDED)}/${KEYS_NEEDED}`, `§7${name} done!${keys >= KEYS_NEEDED ? " Now face the Jailer in the Court (south)." : ""}`);
   player.playSound?.("random.levelup");
 }
 
@@ -380,7 +474,7 @@ const court = { boss: null, guards: [], startAt: 0, emptySince: 0 };
 
 function tickCourt(now) {
   const inside = playersIn(LAYOUT.court);
-  const ready = inside.filter((p) => keyCount(p) === 3 && !p.hasTag(TAG.jailer));
+  const ready = inside.filter((p) => keyCount(p) >= KEYS_NEEDED && !p.hasTag(TAG.jailer));
   if (!court.boss) {
     if (ready.length === 0) {
       court.startAt = 0;
@@ -396,13 +490,8 @@ function tickCourt(now) {
     const boss = spawnMob("minecraft:evocation_illager", LAYOUT.boss, "court");
     boss.nameTag = "§4The Jailer";
     boss.addTag(TAG.boss);
-    try {
-      boss.addEffect("resistance", 20 * 60 * 10, { amplifier: 0, showParticles: false });
-    } catch {}
     court.boss = boss;
-    court.guards = [-3, 3].map((dx) =>
-      spawnMob("minecraft:skeleton", { x: LAYOUT.boss.x + dx, y: LAYOUT.boss.y, z: LAYOUT.boss.z + 2 }, "court"),
-    );
+    court.guards = [];
     return;
   }
   if (!court.boss.isValid) {
@@ -423,7 +512,7 @@ function onJailerBeaten() {
   for (const g of court.guards) if (g.isValid) g.remove();
   Object.assign(court, { boss: null, guards: [], startAt: 0, emptySince: 0 });
   for (const p of playersIn(LAYOUT.court)) {
-    if (keyCount(p) < 3 || p.hasTag(TAG.jailer)) continue;
+    if (keyCount(p) < KEYS_NEEDED || p.hasTag(TAG.jailer)) continue;
     p.addTag(TAG.jailer);
     title(p, "§aThe Jailer is beaten!", "§7The east gate will let you out now.");
   }
@@ -582,6 +671,16 @@ system.runInterval(() => {
     }
     if (now % 40 === 0) {
       for (const p of playersIn(LAYOUT.wing)) if (p.hasTag(TAG.prisoner)) actionbar(p, progressText(p));
+      // Safety net: a prisoner who got out some other way (creative flight, a
+      // teleport, a crash) must not stay in Adventure mode, where no block can
+      // be broken or placed. Outside the wing they are simply free.
+      for (const p of world.getAllPlayers()) {
+        if (!p.hasTag(TAG.prisoner) || inBox(p.location, LAYOUT.wing)) continue;
+        if (system.currentTick - (jailedAt.get(p.id) ?? -1e9) < 200) continue;
+        releaseMode(p);
+        p.removeTag(TAG.prisoner);
+        p.sendMessage("§7[Purgatory] §fYou're out of Purgatory, so you can break and place blocks again.");
+      }
     }
     if (now % 160 === 0) tickPits(now);
   } catch (e) {

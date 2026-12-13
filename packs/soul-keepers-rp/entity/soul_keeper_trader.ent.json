@@ -5,21 +5,37 @@
       "identifier": "soulkeepers:soul_keeper_trader",
       "materials": {
         "default": "entity_alphatest",
-        "cloak": "entity_alphatest"
+        "glow": "warden_bioluminescent_layer"
       },
       "textures": {
-        "default": "textures/entity/soul_keeper_trader",
-        "cloak": "textures/entity/soul_keeper_cloak"
+        "default": "textures/entity/soulkeepers/trader",
+        "glow": "textures/entity/soulkeepers/trader_glow"
       },
       "geometry": {
-        "default": "geometry.humanoid",
-        "cape": "geometry.player_cape"
+        "default": "geometry.soulkeepers.trader"
       },
-      "//": "Two controllers, because the cloak is a separate geometry bound to a separate texture. The single controller this used to list could not reference Material.cloak or Texture.cloak at all, so the cloak was declared and then never drawn.",
+      "animations": {
+        "look_at_target": "animation.soulkeepers.look_at_target",
+        "trader_idle": "animation.soulkeepers.trader_idle",
+        "breathe": "animation.soulkeepers.breathe"
+      },
+      "scripts": {
+        "animate": [
+          "look_at_target",
+          "trader_idle",
+          "breathe"
+        ]
+      },
       "render_controllers": [
-        "controller.render.soul_keeper_trader",
-        "controller.render.soul_keeper_trader_cloak"
-      ]
+        "controller.render.soulkeepers.base",
+        "controller.render.soulkeepers.glow"
+      ],
+      "spawn_egg": {
+        "base_color": "#14201a",
+        "overlay_color": "#3fd16a"
+      },
+      "enable_attachables": false,
+      "hide_armor": true
     }
   }
 }

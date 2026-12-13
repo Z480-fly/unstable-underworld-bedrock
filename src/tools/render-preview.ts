@@ -181,8 +181,8 @@ export function beaconChart(world: World, slot = 26, pxPerY = 3): Image {
   for (const [i, id] of ids.entries()) {
     const mast = beaconMast(world, id);
     const colours = BEACON_COLOURS[id];
-    const main = glassRgb(colours.main.name);
-    const accent = glassRgb(colours.accent.name);
+    const main = glassRgb(colours.glass.name);
+    const accent = glassRgb(colours.glass.name);
     for (let y = mast.baseY; y <= mast.crownY; y++) {
       const py = (top - y) * pxPerY;
       // The crown is the beacon block itself, on a netherite collar: drawn as
@@ -272,7 +272,7 @@ const realm = plan(world, -352, -352, 351, 351, 1);
 for (const id of Object.keys(LANDMARKS) as LandmarkId[]) {
   const mast = beaconMast(world, id);
   for (let y = mast.baseY; y <= mast.crownY + 2; y++) {
-    put(realm, mast.x + 352, mast.z + 352, glassRgb(BEACON_COLOURS[id].main.name));
+    put(realm, mast.x + 352, mast.z + 352, glassRgb(BEACON_COLOURS[id].glass.name));
   }
 }
 write("realm", realm);
@@ -309,7 +309,7 @@ writeFileSync(
         name: lm.name,
         x: lm.center.x,
         z: lm.center.z,
-        beacon: `${BEACON_COLOURS[id as LandmarkId].main.name.replace("minecraft:", "")} / ${BEACON_COLOURS[id as LandmarkId].accent.name.replace("minecraft:", "")}`,
+        beacon: `${BEACON_COLOURS[id as LandmarkId].glass.name.replace("minecraft:", "")}`,
         label: BEACON_COLOURS[id as LandmarkId].label,
       })),
       scale: {
@@ -337,8 +337,8 @@ const manifest = {
     name: lm.name,
     x: lm.center.x,
     z: lm.center.z,
-    beacon: `${BEACON_COLOURS[id as LandmarkId].main.name.replace("minecraft:", "")} / ${BEACON_COLOURS[id as LandmarkId].accent.name.replace("minecraft:", "")}`,
-    swatch: glassRgb(BEACON_COLOURS[id as LandmarkId].main.name),
+    beacon: `${BEACON_COLOURS[id as LandmarkId].glass.name.replace("minecraft:", "")}`,
+    swatch: glassRgb(BEACON_COLOURS[id as LandmarkId].glass.name),
   })),
 };
 

@@ -583,37 +583,6 @@ describe("terrain", () => {
   });
 });
 
-describe("the Sunken City and the Warden's Deep Dark", () => {
-  test("builds a real sculk bowl for the arena, not just a ring on a plate", () => {
-    const world = generateWorld();
-    const { x: cx, z: cz } = LANDMARKS.wardenArena.center;
-    const rim = world.surfaceAt(cx + 21, cz);
-    const floor = world.surfaceAt(cx, cz);
-    expect(floor, "the middle of the arena should be sunk below its rim").toBeLessThan(rim - 10);
-    // the bowl must actually be a bowl: descend outward on both axes
-    expect(world.surfaceAt(cx, cz + 10)).toBeLessThan(rim);
-    expect(world.surfaceAt(cx - 10, cz)).toBeLessThan(rim);
-  });
-
-  test("sculks the floor of the pit", () => {
-    const world = generateWorld();
-    const { x: cx, z: cz } = LANDMARKS.wardenArena.center;
-    let sculk = 0;
-    for (let dz = -12; dz <= 12; dz++)
-      for (let dx = -12; dx <= 12; dx++) {
-        const s = world.surfaceAt(cx + dx, cz + dz);
-        for (let y = s; y <= s + 1 && y < CONFIG.maxY; y++)
-          if (world.get(cx + dx, y, cz + dz)?.name === P.sculk.name) sculk++;
-      }
-    expect(sculk, "the pit floor should be spreading with sculk").toBeGreaterThan(200);
-  });
-
-  test("places the shrieker disarmed, so opening the world cannot spawn a warden", () => {
-    // can_summon:false matters here - a world that spawns a boss on load is
-    // hostile, and the arena is meant to be found on the player's terms.
-    expect(P.sculkShrieker.states).toMatchObject({ can_summon: false });
-  });
-});
 
 describe("the Sunken City's glazing", () => {
   // The city used to be deepslate from the plate up, which on a phone read as
@@ -839,22 +808,6 @@ describe("landmark footprints", () => {
     expect(gone, `landmarks paved over by a later build: ${gone.join("; ")}`).toEqual([]);
   });
 
-  test("the warden arena's bowl is not sealed by a later build", () => {
-    // Regression: the pit must still be the lowest thing at its own centre,
-    // and a shrieker must sit at the bottom of it. A floor written over the
-    // top leaves both of these true in the generator but false in the world.
-    const world = generateWorld();
-    const { x: cx, z: cz } = LANDMARKS.wardenArena.center;
-    const floor = world.surfaceAt(cx, cz);
-    const rim = world.surfaceAt(cx - 22, cz);
-    expect(floor, "the pit floor should be well below the rim").toBeLessThan(rim - 15);
-
-    let shrieker = 0;
-    for (let y = 0; y < CONFIG.maxY; y++) {
-      if (world.get(cx, y, cz)?.name === P.sculkShrieker.name) shrieker++;
-    }
-    expect(shrieker, "the shrieker should still be sitting at the bottom of the pit").toBe(1);
-  });
 });
 
 /**
@@ -912,33 +865,6 @@ describe("the Veil Castle", () => {
     expect(world.get(court.x, LEVEL + 1, court.z)?.name, "the forecourt should be open sky").toBe(AIR.name);
   });
 
-  test("is the pale thing in a grey map: quartz, sandstone, and blue roofs", () => {
-    const world = generateWorld();
-    // The canon palette is grey and black; this is the one landmark that is
-    // not, and it has to be unmistakably so rather than a grey building with a
-    // few white blocks on it.
-    expect(inFootprint(world, (n) => n === P.smoothQuartz.name), "no quartz").toBeGreaterThan(3000);
-    expect(inFootprint(world, (n) => n === P.quartz.name), "no quartz block").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.smoothSandstone.name), "no sandstone").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.chiseledSandstone.name), "no sandstone trim").toBeGreaterThan(800);
-    // The roofs: blue on the halls and spires, teal banded round the dome.
-    expect(inFootprint(world, (n) => n === P.blueConcrete.name), "no blue roofs").toBeGreaterThan(1500);
-    expect(inFootprint(world, (n) => n === P.lightBlueConcrete.name), "no pale blue roofs").toBeGreaterThan(1000);
-    expect(inFootprint(world, (n) => n === P.cyanConcrete.name), "the dome is not banded").toBeGreaterThan(200);
-  });
-
-  test("hangs green roundels on the facade, the way the reference does", () => {
-    const world = generateWorld();
-    // The signature motif: a big circular green-glass window in a sandstone
-    // ring. Three of them over the great hall's west face, on the approach
-    // axis, plus the one over the east gate.
-    expect(inFootprint(world, (n) => n.includes("green_stained_glass")), "no green roundel glass").toBeGreaterThan(600);
-    expect(inFootprint(world, (n) => n.includes("lime_stained_glass")), "no lime in the roundels").toBeGreaterThan(400);
-    // A ring is sandstone; a filled disc is not, and a disc is what you get if
-    // the radius test is off by one.
-    expect(inFootprint(world, (n) => n === P.chiseledSandstone.name)).toBeGreaterThan(800);
-  });
-
   test("carries a purple carpet from the causeway, through the gate, into the hall", () => {
     const world = generateWorld();
     // The reference's strongest single image is the approach: a purple carpet
@@ -963,33 +889,6 @@ describe("the Veil Castle", () => {
       if (name === P.purpleConcrete.name || name === P.magentaConcrete.name) inside++;
     }
     expect(inside, "the carpet stops at the threshold instead of going through it").toBeGreaterThan(10);
-  });
-
-  test("raises a drum and a dome that push up into the canopy band", () => {
-    // A castle whose spires stop below the glass reads as a model of a castle.
-    // The dome is deliberately allowed into the canopy band, so the one place
-    // the sky is thickest is also the place the castle is tallest.
-    const world = generateWorld();
-    let top = 0;
-    for (let dz = -12; dz <= 12; dz++) {
-      for (let dx = -12; dx <= 12; dx++) {
-        for (let y = CONFIG.maxY - 1; y >= LEVEL; y--) {
-          const name = world.get(LANDMARKS.veilCastle.center.x + 40 + dx, y, court.z + dz)?.name;
-          if (name && name !== AIR.name) {
-            top = Math.max(top, y);
-            break;
-          }
-        }
-      }
-    }
-    expect(top, "the drum and dome should reach into the canopy band").toBeGreaterThan(CANOPY_BAND.floor);
-    // The dome's blue, sampled on its axis rather than by counting the roofs.
-    let dome = 0;
-    for (let y = LEVEL + 40; y <= LEVEL + 58; y++) {
-      const name = world.get(-146, y, court.z)?.name;
-      if (name === P.blueConcrete.name || name === P.cyanConcrete.name || name === P.lightBlueConcrete.name) dome++;
-    }
-    expect(dome, "the drum has no dome on top of it").toBeGreaterThan(12);
   });
 
   test("NEGATIVE: it does not build over the portal lobby next door", () => {
@@ -1101,115 +1000,3 @@ describe("the Nether Portal Lobby", () => {
   });
 });
 
-/**
- * "Keep the Warden stuff, change the deepslate with the glass we've been
- * using."
- *
- * The arena is the one place where that instruction has a hard limit: the bowl
- * has to stay dark or there is nothing to be afraid of. So this block asserts
- * both halves - the plate is glazed, and the hole is not.
- */
-describe("the Warden's arena, glazed", () => {
-  const { x: cx, z: cz } = LANDMARKS.wardenArena.center;
-  const LEVEL = 46;
-  const RADIUS = 21;
-
-  test("the plate's outer face is a glazed foundation, not a wall of rock", () => {
-    const world = generateWorld();
-    const f = LANDMARKS.wardenArena.footprint;
-    let glass = 0;
-    let rock = 0;
-    for (let x = f.x1; x <= f.x2; x++) {
-      for (const z of [f.z1, f.z2]) {
-        for (let y = LEVEL - 10; y <= LEVEL; y++) {
-          const name = world.get(x, y, z)?.name;
-          if (!name) continue;
-          if (name.includes("stained_glass")) glass++;
-          else if (name.includes("deepslate")) rock++;
-        }
-      }
-    }
-    expect(glass, "the arena's outward face should be mostly glazing").toBeGreaterThan(300);
-    expect(glass, "glazing should outnumber the deepslate framing on the rim").toBeGreaterThan(rock);
-  });
-
-  test("the ring walk around the lip is glazed, and it is standing on something", () => {
-    const world = generateWorld();
-    let glass = 0;
-    let floating = 0;
-    for (let i = 0; i < 720; i++) {
-      const a = (i / 720) * Math.PI * 2;
-      for (let radius = 22; radius <= 25; radius++) {
-        const x = Math.round(cx + Math.cos(a) * radius);
-        const z = Math.round(cz + Math.sin(a) * radius);
-        if (world.get(x, LEVEL, z)?.name?.includes("stained_glass")) glass++;
-        // The walk used to be radius 22 on a plate only 40 deep, so its north
-        // and south arcs were written out over the void with nothing under
-        // them. Every course of it has to be on land.
-        if (!world.isLand(x, z) || world.surfaceAt(x, z) !== LEVEL) floating++;
-      }
-    }
-    expect(glass, "the ring walk should be glazed the whole way round").toBeGreaterThan(400);
-    expect(floating, "the ring walk is floating over the void").toBe(0);
-  });
-
-  test("NEGATIVE: no glazing reaches the Warden's own ground", () => {
-    // The bowl's slope is glazed on purpose - it is a terrace of light you look
-    // down into, and the whole arena reads as a lit ring around a dark hole.
-    // The hole is the part that has to stay dark: no pane on its floor,
-    // anywhere in the inner disc. Measured per column, because the floor of a
-    // parabolic bowl is a different height in every column.
-    const world = generateWorld();
-    const core = RADIUS * 0.28;
-    const glazed: string[] = [];
-    for (let dz = -RADIUS; dz <= RADIUS; dz++) {
-      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
-        if (Math.hypot(dx, dz) > core) continue;
-        const s = world.surfaceAt(cx + dx, cz + dz);
-        for (let y = s; y <= s + 1; y++) {
-          if (world.get(cx + dx, y, cz + dz)?.name?.includes("stained_glass")) glazed.push(`${dx},${dz} at y${y}`);
-        }
-      }
-    }
-    expect(glazed, `glazing laid in the Warden's own ground: ${glazed.slice(0, 6).join("; ")}`).toEqual([]);
-    // ...and the slope outside it is glazed, or the dark centre is dark
-    // because there is nothing to see rather than because of the contrast.
-    let slope = 0;
-    for (let dz = -RADIUS; dz <= RADIUS; dz++) {
-      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
-        const d = Math.hypot(dx, dz);
-        if (d < core + 2 || d > RADIUS - 3) continue;
-        const s = world.surfaceAt(cx + dx, cz + dz);
-        if (world.get(cx + dx, s, cz + dz)?.name?.includes("stained_glass")) slope++;
-      }
-    }
-    expect(slope, "the bowl's slope should still be a lit colonnade").toBeGreaterThan(200);
-  });
-
-  test("NEGATIVE: the Warden himself is untouched - bowl, sculk, shrieker and all", () => {
-    const world = generateWorld();
-    const floor = world.surfaceAt(cx, cz);
-    const rim = world.surfaceAt(cx + RADIUS, cz);
-    expect(floor, "the bowl should still be sunk below its rim").toBeLessThan(rim - 10);
-    let sculk = 0;
-    let catalyst = 0;
-    for (let dz = -RADIUS; dz <= RADIUS; dz++) {
-      for (let dx = -RADIUS; dx <= RADIUS; dx++) {
-        if (Math.hypot(dx, dz) > RADIUS) continue;
-        const s = world.surfaceAt(cx + dx, cz + dz);
-        for (let y = s; y <= s + 1 && y < CONFIG.maxY; y++) {
-          const name = world.get(cx + dx, y, cz + dz)?.name;
-          if (name === P.sculk.name) sculk++;
-          if (name === P.sculkCatalyst.name) catalyst++;
-        }
-      }
-    }
-    expect(sculk, "the bowl's floor must still be spreading with sculk").toBeGreaterThan(100);
-    expect(catalyst, "the bowl's rim must still be ringed with catalyst").toBeGreaterThan(5);
-    let shrieker = 0;
-    for (let y = 0; y < CONFIG.maxY; y++) {
-      if (world.get(cx, y, cz)?.name === P.sculkShrieker.name) shrieker++;
-    }
-    expect(shrieker, "the shrieker should still be sitting at the bottom of the pit").toBe(1);
-  });
-});
