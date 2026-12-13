@@ -201,6 +201,26 @@ export class World {
     return this.protected_[(z - WORLD_MIN_Z) * (CHUNKS_X * 16) + (x - WORLD_MIN_X)] === 1;
   }
 
+  /**
+   * Individual blocks a landmark has pinned: later passes that clear headroom
+   * (roads, landmark paths) leave them alone. Used for single iconic blocks
+   * that sit on a road's line, like The Center's gold block.
+   */
+  private readonly pinned = new Set<string>();
+
+  pin(x: number, y: number, z: number): void {
+    this.pinned.add(`${x},${y},${z}`);
+  }
+
+  isPinned(x: number, y: number, z: number): boolean {
+    return this.pinned.size > 0 && this.pinned.has(`${x},${y},${z}`);
+  }
+
+  /** Clears a block to air for headroom, unless a landmark pinned it. */
+  clearHeadroom(x: number, y: number, z: number): void {
+    if (!this.isPinned(x, y, z)) this.set(x, y, z, AIR);
+  }
+
   inRealm(x: number, z: number): boolean {
     return (
       x >= WORLD_MIN_X && x < WORLD_MIN_X + CHUNKS_X * 16 && z >= WORLD_MIN_Z && z < WORLD_MIN_Z + CHUNKS_Z * 16
