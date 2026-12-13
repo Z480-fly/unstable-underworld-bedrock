@@ -8,7 +8,7 @@
  * cannot erase them.
  */
 
-import { AIR, P, type BlockState } from "./blocks.ts";
+import { P, type BlockState } from "./blocks.ts";
 import { CONFIG } from "./config.ts";
 import { hash2 } from "./noise.ts";
 import { CHASMS } from "./terrain.ts";
@@ -87,8 +87,8 @@ export function paintRoad(world: World, path: RoadPath): void {
       if (broken && ((tx * 7 + tz * 13) % 23 === 0)) continue;
       world.set(tx, deckY, tz, Math.abs(w) === path.width ? edge : top);
       if (Math.abs(w) < path.width) {
-        world.set(tx, deckY + 1, tz, AIR);
-        world.set(tx, deckY + 2, tz, AIR);
+        world.clearHeadroom(tx, deckY + 1, tz);
+        world.clearHeadroom(tx, deckY + 2, tz);
       }
       world.protect(tx, tz, 2);
 
@@ -227,8 +227,8 @@ function paintPath(
         for (let y = surface - 6; y < surface; y++) world.set(tx, y, tz, P.deepslate);
         world.set(tx, surface - 1, tz, P.glowstone);
         world.set(tx, surface, tz, pathGlass(tx, tz, w));
-        world.set(tx, surface + 1, tz, AIR);
-        world.set(tx, surface + 2, tz, AIR);
+        world.clearHeadroom(tx, surface + 1, tz);
+        world.clearHeadroom(tx, surface + 2, tz);
         world.setSurface(tx, tz, surface);
         world.setLand(tx, tz, true);
         world.protect(tx, tz, 2);
@@ -236,8 +236,8 @@ function paintPath(
         continue;
       }
       const deck = world.surfaceAt(tx, tz);
-      world.set(tx, deck + 1, tz, AIR);
-      world.set(tx, deck + 2, tz, AIR);
+      world.clearHeadroom(tx, deck + 1, tz);
+      world.clearHeadroom(tx, deck + 2, tz);
       world.set(tx, deck - 1, tz, P.glowstone);
       world.set(tx, deck, tz, pathGlass(tx, tz, w));
       world.setSurface(tx, tz, deck);
@@ -250,7 +250,7 @@ function paintPath(
       if (!world.isLand(kx, kz)) continue;
       const deck = world.surfaceAt(kx, kz);
       world.set(kx, deck, kz, PATH_KERB);
-      world.set(kx, deck + 1, kz, AIR);
+      world.clearHeadroom(kx, deck + 1, kz);
       if (s % (opts.pylon ? 2 : 3) === 0) {
         world.set(kx, deck + 1, kz, P.seaLantern);
         world.set(kx, deck + 2, kz, P.glowstone);
@@ -290,8 +290,8 @@ function paintThreshold(world: World, gate: { x: number; z: number }): number {
       const deck = world.surfaceAt(x, z);
       world.set(x, deck - 1, z, P.glowstone);
       world.set(x, deck, z, dx === 0 && dz === 0 ? P.limeGlass : P.greenGlass);
-      world.set(x, deck + 1, z, AIR);
-      world.set(x, deck + 2, z, AIR);
+      world.clearHeadroom(x, deck + 1, z);
+      world.clearHeadroom(x, deck + 2, z);
       world.setSurface(x, z, deck);
       world.protect(x, z, 2);
       laid++;
