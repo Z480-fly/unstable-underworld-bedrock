@@ -159,6 +159,9 @@ for (const file of walk(RP)) {
 
 // Vanilla geometry and material names a client entity may legitimately use.
 // Anything outside these has to be defined by the pack.
+/** Textures every Bedrock client ships, which packs may reference without bundling. */
+const VANILLA_TEXTURES = new Set(["textures/misc/enchanted_actor_glint", "textures/misc/enchanted_item_glint"]);
+
 const VANILLA_GEOMETRY = new Set([
   "geometry.humanoid",
   "geometry.humanoid.armor",
@@ -255,7 +258,7 @@ for (const file of jsonFiles) {
   walkStrings(parsed, (value, key) => {
     if (key === "identifier") return;
     if (isRp && value.startsWith("textures/") && !value.includes(":")) {
-      if (!shippedTextures.has(value)) {
+      if (!shippedTextures.has(value) && !VANILLA_TEXTURES.has(value)) {
         problems.push(`${file}: references ${value} but no such PNG ships in the resource pack`);
       }
       return;

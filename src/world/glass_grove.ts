@@ -32,7 +32,10 @@ function rect(x1: number, z1: number, x2: number, z2: number): RectRegion {
 export function buildGlassGrove(world: World): void {
   const { x: cx, z: cz } = LANDMARKS.glassGrove.center;
   const level = areaGround(world, LANDMARKS.glassGrove.footprint);
-  pad(world, rect(cx - 44, cz - 44, cx + 44, cz + 44), level, P.coarseDirt, P.dirt);
+  // The pad (plus its 4-block edge ramp) stops short of the Village to the
+  // north: at full size it cleared five rows of the Village's own ground.
+  const north = Math.min(cz + 44, LANDMARKS.village.footprint.z1 - 5);
+  pad(world, rect(cx - 44, cz - 44, cx + 44, north), level, P.coarseDirt, P.dirt);
   const rng = new Rng(0x61055);
 
   // --- the plaza ------------------------------------------------------------

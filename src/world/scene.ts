@@ -10,7 +10,7 @@
  */
 
 import { buildAllAreas } from "./areas.ts";
-import { restoreBeacons } from "./beacons.ts";
+import { buildBeacons } from "./beacons.ts";
 import { buildCheckpoints, buildMapVault, type PlacedCheckpoint } from "./checkpoints.ts";
 import { decorate } from "./decorate.ts";
 import { UNDERWORLD_MAP_NAME, UNDERWORLD_MAP_UUID } from "./underworld_map.ts";
@@ -82,6 +82,12 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
   const checkpoints = buildCheckpoints(world, paths);
   log(`checkpoints: ${checkpoints.filter((c) => c.shrine).length} shrines (${checkpoints.length} on the map)`);
   buildMapVault(world, UNDERWORLD_MAP_UUID, UNDERWORLD_MAP_NAME);
+  // The landmark beacons go in after every pass that lays ground - landmarks,
+  // canopy, roads, paths, avenue and emeralds - so they can stand on open
+  // ground beside what is built, and nothing afterwards can pave over them.
+  // The bridge below skips their protected columns.
+  const beacons = buildBeacons(world);
+  log(`beacons: ${beacons.length} built`);
   // The bridge from the Overworld spawn meadow comes last of all, for the same
   // reason as the paths: it is the way in, and nothing may land on its deck.
   const bridge = buildOverworldBridge(world);
@@ -89,8 +95,5 @@ export function buildSceneWorld(log: (message: string) => void = () => {}): Scen
     `overworld bridge: ${bridge.samples.length} blocks long, lands on the coast at z ${bridge.samples[bridge.landing]!.z}, ` +
       `${bridge.columns} columns (${bridge.skippedProtected} protected columns left alone)`,
   );
-  // Beacons last of all: the footpaths repaint each landmark's centre, which is
-  // where its beacon stands.
-  log(`beacons: ${restoreBeacons(world)} relaid with their colour glass on top`);
   return { world, terrain, emeralds, checkpoints };
 }
