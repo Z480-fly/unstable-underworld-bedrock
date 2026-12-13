@@ -76,8 +76,8 @@
         "minecraft:explode": {
           "causes_fire": false,
           "fuse_lit": true,
-          "power": 1,
-          "destroy_affected_by_griefing": true,
+          "power": 2.5,
+          "destroy_affected_by_griefing": false,
           "fuse_length": 0,
           "max_resistance": 4.0
         }

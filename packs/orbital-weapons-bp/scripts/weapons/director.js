@@ -6,6 +6,7 @@ import { applyField, dropPods, particle, shake, warnPlayers } from "../apocalyps
 import { QUICK_TIMELINE, WEAPON_DEFS, WEAPON_TIMELINE as TL, aim, scatter } from "./defs.js";
 import { WEAPONS } from "./markers.js";
 import { riftPayload } from "./rift.js";
+import { oceanicStrike, sonicApocalypse, witherBombardment } from "./boss_strikes.js";
 
 const RB = "minecraft:redstone_block";
 
@@ -303,9 +304,14 @@ export class WeaponDirector {
       if (--ends === 0) done();
     };
     if (this.def.field) fieldFor(td, ground, this.def, end);
-    if (p.kind === "projectiles") projectileRain(td, ground, p, end, (msg) => this.report(msg));
-    else if (p.kind === "beams") guardianBeams(td, ground, p, this.def, end);
-    else if (p.kind === "sonic") sonicBarrage(td, ground, p, end);
+    const report = (msg) => {
+      console.log(`[orbital] ${this.def.label}: ${msg.replace(/§./g, "")}`);
+      this.report(msg);
+    };
+    if (p.kind === "wither") witherBombardment(td, ground, p, report, end);
+    else if (p.kind === "guardian") oceanicStrike(td, ground, p, report, end);
+    else if (p.kind === "warden") sonicApocalypse(td, ground, p, report, end);
+    else if (p.kind === "projectiles") projectileRain(td, ground, p, end, report);
     else end();
   }
 
@@ -442,45 +448,6 @@ function projectileRain(dim, ground, p, end, report = (msg) => {}) {
           ? `§a${stats.shot}/${total} ${p.label ?? "projectiles"} fired.`
           : `§c${stats.shot}/${total} ${p.label ?? "projectiles"} fired.§r${stats.error ? ` §7Game said: ${stats.error}` : ""}`
       );
-      end();
-    }
-  }, p.every);
-}
-
-/** Guardian beams: lasers from the sky lock onto living things and hurt them. */
-function guardianBeams(dim, ground, p, def, end) {
-  safe(() => dim.playSound("mob.elderguardian.curse", ground, { volume: 10 }));
-  let n = 0;
-  const run = system.runInterval(() => {
-    const victims = (safe(() => dim.getEntities({ location: ground, maxDistance: p.radius, excludeTypes: ["minecraft:item", "minecraft:xp_orb"] })) ?? []).slice(0, 6);
-    for (const e of victims) {
-      const from = { x: e.location.x + 8, y: e.location.y + 30, z: e.location.z };
-      for (const q of linePoints(from, { ...e.location, y: e.location.y + 1 }, 1.5)) particle(dim, def.beamParticle, q);
-      safe(() => e.applyDamage(p.damage, { cause: p.cause }));
-    }
-    if (victims.length) safe(() => dim.playSound(p.sound, ground, { volume: 6 }));
-    if (++n >= p.shots) {
-      system.clearRun(run);
-      end();
-    }
-  }, p.every);
-}
-
-/** Sonic booms from the sky: real damage that ignores armour-style cover. */
-function sonicBarrage(dim, ground, p, end) {
-  let n = 0;
-  const run = system.runInterval(() => {
-    const victims = (safe(() => dim.getEntities({ location: ground, maxDistance: p.radius, excludeTypes: ["minecraft:item", "minecraft:xp_orb"] })) ?? []);
-    const e = victims.length ? victims[Math.floor(Math.random() * victims.length)] : undefined;
-    const hit = e ? e.location : scatter(ground, p.radius, 1)[0];
-    for (const q of linePoints({ x: hit.x, y: ground.y + 30, z: hit.z }, { ...hit, y: hit.y + 1 }, 2)) particle(dim, "minecraft:sonic_explosion", q);
-    safe(() => dim.playSound(p.sound, hit, { volume: 8 }));
-    if (e) {
-      safe(() => e.applyDamage(p.damage, { cause: p.cause }));
-      safe(() => e.applyKnockback({ x: (Math.random() - 0.5) * 2, z: (Math.random() - 0.5) * 2 }, 0.5));
-    }
-    if (++n >= p.shots) {
-      system.clearRun(run);
       end();
     }
   }, p.every);
