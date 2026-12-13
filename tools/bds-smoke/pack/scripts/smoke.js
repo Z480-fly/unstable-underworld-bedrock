@@ -584,6 +584,66 @@ function farlandsProgress() {
 function countNear(type, at, r) {
   try { return dim().getEntities({ type, location: at, maxDistance: r }).length; } catch { return -1; }
 }
+// The three boss cannons, each fired at its own spot with test mobs standing there:
+// real terrain destroyed (blocks counted before and after), damage, their effects.
+async function bossStrikes(p) {
+  const sites = [
+    { kind: "warden", x: 112, z: -197, effect: "darkness", left: "minecraft:sculk" },
+    { kind: "wither", x: 207, z: -115, effect: "wither" },
+    { kind: "guardian", x: 199, z: 173, effect: "mining_fatigue", left: "minecraft:sea_lantern|minecraft:prismarine|minecraft:dark_prismarine|minecraft:prismarine_bricks" },
+  ];
+  for (const s of sites) {
+    await sleep(20 * 12); // past the last strike's cooldown
+    dim().runCommand(`tickingarea add circle ${s.x} 60 ${s.z} 3 smoke_boss true`);
+    let gy;
+    const corners = [[-26, -26], [26, -26], [-26, 26], [26, 26], [0, 0]];
+    for (let i = 0; i < 80 && gy === undefined; i++) {
+      await sleep(5);
+      try {
+        if (corners.some(([x, z]) => !dim().getBlock({ x: s.x + x, y: 40, z: s.z + z }))) continue;
+        for (let y = 91; y > 0; y--) { const b = dim().getBlock({ x: s.x, y, z: s.z }); if (b && !b.isAir) { gy = y; break; } }
+      } catch {}
+    }
+    if (gy === undefined) { report(false, `${s.kind} strike`, "target area never loaded"); continue; }
+    const R = 26;
+    const count = (pred) => {
+      let n = 0;
+      for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) for (let y = gy - 14; y <= gy + 10; y++) {
+        try { const b = dim().getBlock({ x: s.x + x, y, z: s.z + z }); if (b && pred(b)) n++; } catch {}
+      }
+      return n;
+    };
+    const left = s.left ? new RegExp(`^(${s.left})$`) : null;
+    const solidBefore = count((b) => !b.isAir && !b.isLiquid);
+    const leftBefore = left ? count((b) => left.test(b.typeId)) : 0;
+    // Test mobs: a golem near the middle (tough enough to live), pigs further out.
+    const golem = dim().spawnEntity("minecraft:iron_golem", { x: s.x + 4.5, y: gy + 1, z: s.z + 0.5 });
+    const pigs = [6, 10, 14].map((d) => dim().spawnEntity("minecraft:pig", { x: s.x + 0.5, y: gy + 1, z: s.z + d + 0.5 }));
+    const start = pigs.map((e) => ({ ...e.location }));
+    await sleep(10);
+    p.runCommand(`scriptevent orbital:farlands fire ${s.kind} ${s.x} ${s.z}`);
+    let skulls = 0, effect = false, golemHp = 100;
+    for (let i = 0; i < 18 * 4; i++) {
+      await sleep(5);
+      if (s.kind === "wither") skulls = Math.max(skulls, countNear("orbital:wither_skull", { x: s.x, y: gy + 30, z: s.z }, 70));
+      try { if (golem.isValid && golem.getEffect(s.effect)) effect = true; golemHp = golem.isValid ? golem.getComponent("minecraft:health").currentValue : 0; } catch {}
+      for (const e of pigs) try { if (e.isValid && e.getEffect(s.effect)) effect = true; } catch {}
+    }
+    const solidAfter = count((b) => !b.isAir && !b.isLiquid);
+    const leftAfter = left ? count((b) => left.test(b.typeId)) : 0;
+    const dead = pigs.filter((e) => !e.isValid).length + (golem.isValid ? 0 : 1);
+    const moved = pigs.filter((e, i) => e.isValid && Math.hypot(e.location.x - start[i].x, e.location.z - start[i].z) > 2).length;
+    const destroyed = solidBefore - solidAfter;
+    const hurt = golemHp < 100 || dead > 0;
+    let ok = destroyed >= (s.kind === "guardian" ? 20 : 300) && hurt && (effect || dead === 4);
+    let detail = `${destroyed} blocks destroyed, golem hp ${golemHp}, ${dead}/4 test mobs killed, ${moved} pigs thrown, ${s.effect} ${effect ? "applied" : "missing"}`;
+    if (left) { detail += `, ${leftAfter - leftBefore} ${s.kind === "warden" ? "sculk" : "prismarine"} left`; ok &&= leftAfter > leftBefore; }
+    if (s.kind === "wither") { detail += `, ${skulls} skulls in the air at once`; ok &&= skulls >= 20; }
+    report(ok, `${s.kind} strike destroys terrain and hurts`, detail);
+    for (const e of [golem, ...pigs]) try { if (e.isValid) e.remove(); } catch {}
+    try { dim().runCommand("tickingarea remove smoke_boss"); } catch {}
+  }
+}
 async function farlands(p) {
   const F = CONFIG.farlands;
   // Free the earlier checks' ticking areas: the base builder and the strikes need some.
@@ -670,6 +730,7 @@ async function farlands(p) {
   report(cast >= 3, "casting the detonator fires straight away", `${cast} skulls within 10 s (item uses seen: ${uses.length})`);
   p.teleport({ x: F.hub.x + 0.5, y: F.hub.y, z: F.hub.z + 4.5 });
   await sleep(20);
+  await bossStrikes(p);
   // A protected zone is refused: nothing drops on the spawn meadow.
   await sleep(20 * 9);
   p.runCommand(`scriptevent orbital:farlands fire tnt ${Math.floor(CONFIG.spawn.x)} ${Math.floor(CONFIG.spawn.z)}`);

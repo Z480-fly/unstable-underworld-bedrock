@@ -91,7 +91,9 @@ export function launchWeapon(player, f, target, quick = false, opts = {}) {
   const problems = weaponProblems(f, target, quick);
   if (problems.length) return problems;
   authorized.delete(f.id);
-  cooldown.set(f.id, system.currentTick + (quick ? 100 : 500 + COOLDOWN_TICKS));
+  const def = WEAPON_DEFS[f.kind];
+  const cd = def.cooldownSeconds !== undefined ? def.cooldownSeconds * 20 : quick ? 100 : COOLDOWN_TICKS;
+  cooldown.set(f.id, system.currentTick + (quick ? 20 : 500) + cd);
   lockTarget(world.getDimension(target.dim), target);
   return new WeaponDirector(f, target, player, { ...opts, quick }).start();
 }
