@@ -32,7 +32,6 @@ import { buildVeilCastle } from "./veil_castle.ts";
 import { buildVeilCastleInterior } from "./veil_castle_interior.ts";
 import { buildVeilCastleGrounds } from "./veil_castle_grounds.ts";
 import { buildVeilUndercroft } from "./veil_undercroft.ts";
-import { buildBeacons } from "./beacons.ts";
 
 export function buildAllAreas(world: World): void {
   buildBreach(world);
@@ -74,9 +73,8 @@ export function buildAllAreas(world: World): void {
   // that runs before it can put a roof through a sheet. It hangs at y92-116,
   // above every landmark, so it cannot fight the ground either.
   buildSkyCanopy(world);
-  // ...and then the beacons cut straight through it. They have to: a mast whose
-  // top is behind a sheet of sky glass is not a beacon. See beacons.ts.
-  buildBeacons(world);
+  // The beacons are not built here: they go in at the end of the scene, after
+  // the roads and paths, so nothing can pave over them. See scene.ts.
 }
 
 export {

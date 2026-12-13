@@ -1213,3 +1213,30 @@ describe("the Warden's arena, glazed", () => {
     expect(shrieker, "the shrieker should still be sitting at the bottom of the pit").toBe(1);
   });
 });
+
+describe("iconic blocks and resting blocks", () => {
+  test("The Center's gold block survives the long walk west running through it", () => {
+    const world = generateWorld();
+    const { x, z } = LANDMARKS.center.center;
+    let found = false;
+    for (let y = 30; y < 70 && !found; y++) found = world.get(x, y, z)?.name === P.goldBlock.name;
+    expect(found, `gold block at The Center (${x}, ?, ${z})`).toBe(true);
+  });
+
+  test("every anvil and dragon egg rests on a solid block (they fall on Bedrock)", () => {
+    const world = generateWorld();
+    const falling = new Set([P.anvil.name, P.chippedAnvil.name, P.damagedAnvil.name, P.dragonEgg.name]);
+    const unsupported: string[] = [];
+    for (let x = WORLD_MIN_X; x <= WORLD_MAX_X; x++) {
+      for (let z = WORLD_MIN_Z; z <= WORLD_MAX_Z; z++) {
+        for (let y = 1; y < WORLD_HEIGHT; y++) {
+          const b = world.get(x, y, z);
+          if (!b || !falling.has(b.name)) continue;
+          const below = world.get(x, y - 1, z);
+          if (!below || below.name === AIR.name) unsupported.push(`${b.name}@${x},${y},${z}`);
+        }
+      }
+    }
+    expect(unsupported).toEqual([]);
+  });
+});

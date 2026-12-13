@@ -63,6 +63,9 @@ export function buildCenter(world: World): void {
   pad(world, rect(cx - 48, cz - 48, cx + 48, cz + 48), level, P.polishedBlackstone, P.blackstone);
   keep(world, cx, cz, 36, 36, level, 22, style, { goldCrown: true });
   world.set(cx, level + 1, cz, P.goldBlock);
+  // The Underworld's best-known block. The long walk west runs straight through
+  // here; pin it so the road's headroom clearing walks round it, not through it.
+  world.pin(cx, level + 1, cz);
   for (const [dx, dz] of [[-20, -20], [20, -20], [-20, 20], [20, 20]] as const) {
     cage(world, cx + dx, cz + dz, level + 1, 3, 5);
   }
